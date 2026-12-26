@@ -1,5 +1,5 @@
 /* Control room service worker: network-first, cached shell as the offline fallback. */
-const CACHE = 'control-room-v3';
+const CACHE = 'control-room-v4';
 const SHELL = ['./', './index.html', './manifest.webmanifest', './icons/icon-192.png', './icons/icon-512.png', './icons/apple-touch-icon.png'];
 
 self.addEventListener('install', (event) => {
