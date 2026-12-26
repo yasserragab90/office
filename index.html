@@ -470,6 +470,22 @@ select.inp{appearance:none;background-image:linear-gradient(45deg,transparent 50
   .composer .crow .field{flex:1 1 140px}
   .composer .crow #cq-send{flex:1 1 100%}
   .composer .crow .form-msg{flex:1 1 100%}
+
+  /* ---- الموبايل: الشيبس في سطر والأزرار في سطر ---- */
+  .page-head{align-items:flex-start}
+  .head-tools{width:100%;flex-direction:column;align-items:stretch;gap:8px;margin-top:2px}
+  .head-tools .ht-status{display:flex;flex-wrap:wrap;gap:8px}
+  .head-tools .ht-acts{display:flex;flex-wrap:wrap;gap:8px}
+  .ht-acts .btn{flex:1 1 auto;justify-content:center;min-height:38px}
+  .head-tools .ht-status .pill,.head-tools .ht-status .chip{flex:0 0 auto;white-space:nowrap}
+
+  /* ---- الموبايل: النتيجة أكبر وأطول وبتتفتح بالدوس ---- */
+  .task .res{font-size:13.5px;line-height:1.95;max-width:100%;padding:9px 12px}
+  .task .res .k{font-size:10.5px;margin-bottom:4px}
+  .task .res .rich{font-size:13.5px;line-height:1.95}
+  .task .res .rich p{margin:0 0 8px}
+  .task .res .clamp{-webkit-line-clamp:6}
+  .task .res .res-more{display:block;margin-top:7px;font-size:11px;color:#7fdc93;opacity:.9;letter-spacing:.2px}
 }
 @media (max-width:360px){
   .g4{grid-template-columns:minmax(0,1fr)}
@@ -521,6 +537,12 @@ select.inp{appearance:none;background-image:linear-gradient(45deg,transparent 50
   .sheet-panel{inset-inline:auto;left:50%;transform:translateX(-50%);bottom:auto;top:5vh;
     width:min(760px,92vw);max-height:88vh;border:1px solid var(--line);border-radius:16px;padding:18px 20px 20px}
 }
+
+/* ---- سطر الشيبس وسطر الأزرار (بيتغيّر على الموبايل بس) ---- */
+.ht-status,.ht-acts{display:contents}
+.res[data-open]{cursor:pointer}
+.res[data-open]:active{background:rgba(63,185,80,.14)}
+.res-more{display:none}
 
 /* ---- مؤشرات الحركة الحية ---- */
 .chip.live{color:#7fdc93;border-color:rgba(63,185,80,.34);background:rgba(63,185,80,.09)}
@@ -1313,9 +1335,15 @@ select.inp{appearance:none;background-image:linear-gradient(45deg,transparent 50
   var esc = C.esc, nf = C.nf;
 
   function head(title, sub, tools) {
+    /* الشيبس في سطر والأزرار في سطر على الموبايل: بنفصلهم هنا */
+    var t = tools || '', cut = t.indexOf('<button');
+    var status = cut > 0 ? t.slice(0, cut) : t;
+    var acts = cut > 0 ? t.slice(cut) : '';
     return '<div class="page-head"><div><h1 class="page-title">' + esc(title) + '</h1>' +
       (sub ? '<div class="page-sub">' + esc(sub) + '</div>' : '') + '</div>' +
-      (tools ? '<div class="head-tools">' + tools + '</div>' : '') + '</div>';
+      (t ? '<div class="head-tools">' +
+        (status ? '<span class="ht-status">' + status + '</span>' : '') +
+        (acts ? '<span class="ht-acts">' + acts + '</span>' : '') + '</div>' : '') + '</div>';
   }
 
   function modeBanner() {
@@ -1375,15 +1403,18 @@ select.inp{appearance:none;background-image:linear-gradient(45deg,transparent 50
     var resBlock = '';
     if (res) {
       if (parsed.opts.length >= 2) {
-        resBlock = '<div class="res' + (needsPick ? ' needs-pick' : '') + '">' +
+        resBlock = '<div class="res' + (needsPick ? ' needs-pick' : '') + '" data-open="' + esc(t.id) + '" role="button" tabindex="0">' +
           '<span class="k">النتيجة · ' + parsed.opts.length + ' اختيارات' + (needsPick ? ' · مستنية اختيارك' : '') + '</span>' +
           (parsed.intro ? '<div class="rich clamp">' + C.richHTML(parsed.intro) + '</div>' : '') +
           '<div class="rich" style="margin-top:5px">' + parsed.opts.map(function (o) {
             return '<div>• ' + esc(o.head || ('الخيار ' + o.n)) + '</div>';
           }).join('') + '</div>' +
+          '<span class="res-more">دوس تقرا النتيجة كاملة</span>' +
         '</div>';
       } else {
-        resBlock = '<div class="res"><span class="k">النتيجة</span><div class="rich clamp">' + C.richHTML(res) + '</div></div>';
+        resBlock = '<div class="res" data-open="' + esc(t.id) + '" role="button" tabindex="0"><span class="k">النتيجة</span>' +
+          '<div class="rich clamp">' + C.richHTML(res) + '</div>' +
+          '<span class="res-more">دوس تقرا النتيجة كاملة</span></div>';
       }
     }
 
@@ -1602,9 +1633,15 @@ select.inp{appearance:none;background-image:linear-gradient(45deg,transparent 50
   var esc = C.esc, nf = C.nf;
 
   function head(title, sub, tools) {
+    /* الشيبس في سطر والأزرار في سطر على الموبايل: بنفصلهم هنا */
+    var t = tools || '', cut = t.indexOf('<button');
+    var status = cut > 0 ? t.slice(0, cut) : t;
+    var acts = cut > 0 ? t.slice(cut) : '';
     return '<div class="page-head"><div><h1 class="page-title">' + esc(title) + '</h1>' +
       (sub ? '<div class="page-sub">' + esc(sub) + '</div>' : '') + '</div>' +
-      (tools ? '<div class="head-tools">' + tools + '</div>' : '') + '</div>';
+      (t ? '<div class="head-tools">' +
+        (status ? '<span class="ht-status">' + status + '</span>' : '') +
+        (acts ? '<span class="ht-acts">' + acts + '</span>' : '') + '</div>' : '') + '</div>';
   }
   function livePill() {
     return '<span class="pill ' + (S.mode === 'live' ? 'live' : 'sample') + '"><span class="d"></span>' +
