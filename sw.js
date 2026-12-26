@@ -1,30 +1,49 @@
-/* Control room service worker: network-first, cached shell as the offline fallback. */
-const CACHE = 'control-room-v5';
-const SHELL = ['./', './index.html', './manifest.webmanifest', './icons/icon-192.png', './icons/icon-512.png', './icons/apple-touch-icon.png'];
+/* عامل الخدمة: بيخزّن ملفات الخط بس. الصفحة نفسها تفضل من الشبكة. */
+var CACHE = 'cr-fonts-v1';
+var FONTS = [
+  'fonts/plexar-ar-400.woff2',
+  'fonts/plexar-ar-500.woff2',
+  'fonts/plexar-ar-600.woff2',
+  'fonts/plexar-lat-400.woff2',
+  'fonts/plexar-lat-500.woff2',
+  'fonts/plexar-lat-600.woff2'
+];
 
-self.addEventListener('install', (event) => {
-  event.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).catch(() => {}).then(() => self.skipWaiting()));
-});
-
-self.addEventListener('activate', (event) => {
-  event.waitUntil(
-    caches.keys().then((keys) => Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k))))
-      .then(() => self.clients.claim())
+self.addEventListener('install', function (e) {
+  e.waitUntil(
+    caches.open(CACHE)
+      .then(function (c) { return c.addAll(FONTS); })
+      .then(function () { return self.skipWaiting(); })
   );
 });
 
-self.addEventListener('fetch', (event) => {
-  const req = event.request;
+self.addEventListener('activate', function (e) {
+  e.waitUntil(
+    caches.keys()
+      .then(function (keys) {
+        return Promise.all(keys.filter(function (k) { return k !== CACHE; })
+          .map(function (k) { return caches.delete(k); }));
+      })
+      .then(function () { return self.clients.claim(); })
+  );
+});
+
+self.addEventListener('fetch', function (e) {
+  var req = e.request;
   if (req.method !== 'GET') return;
-  const url = new URL(req.url);
-  if (url.origin !== self.location.origin) return; /* Supabase and CDN always go to the network */
-  event.respondWith(
-    fetch(req).then((res) => {
-      if (res && res.ok) {
-        const copy = res.clone();
-        caches.open(CACHE).then((c) => c.put(req, copy)).catch(() => {});
-      }
-      return res;
-    }).catch(() => caches.match(req).then((hit) => hit || caches.match('./index.html')))
+  var url = new URL(req.url);
+  if (url.origin !== location.origin) return;
+  var isFont = req.destination === 'font' || /\/fonts\/[^/]+\.woff2$/.test(url.pathname);
+  if (!isFont) return;
+  e.respondWith(
+    caches.open(CACHE).then(function (c) {
+      return c.match(req, { ignoreVary: true }).then(function (hit) {
+        if (hit) return hit;
+        return fetch(req).then(function (res) {
+          if (res && res.ok) c.put(req, res.clone());
+          return res;
+        });
+      });
+    })
   );
 });
