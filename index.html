@@ -615,6 +615,35 @@ select.inp{appearance:none;background-image:linear-gradient(45deg,transparent 50
   .task .acts{grid-area:acts;flex-direction:row;justify-content:flex-start;align-items:center;flex-wrap:wrap;gap:8px;margin-top:2px}
 }
 
+/* ---------- صور جوه النتيجة ---------- */
+.res-imgs{display:grid;gap:10px;margin:9px 0 0}
+.res-imgs .res-img{margin:0;width:100%;position:relative}
+.res-imgs .res-img img{display:block;width:100%;height:auto;max-height:520px;object-fit:contain;background:#0b1017}
+.res-imgs.one{display:block;width:fit-content;max-width:100%;margin-inline:auto}
+.res-imgs.one .res-img{width:auto}
+.res-imgs.one .res-img img{width:auto;max-width:100%}
+.res-img{position:relative;margin:9px auto 0;width:fit-content;max-width:100%}
+.res-img .n{position:absolute;top:8px;inset-inline-start:8px;z-index:1;
+  background:rgba(8,12,18,.82);border:1px solid rgba(255,255,255,.14);color:#eef4fb;
+  font-size:11.5px;font-weight:600;line-height:1;border-radius:8px;padding:5px 9px;backdrop-filter:blur(4px)}
+.res-img .imgwrap{display:block;max-width:100%;border-radius:10px;overflow:hidden;border:1px solid var(--line2);background:#0b1017}
+.res-img img{display:block;width:auto;height:auto;max-width:100%;max-height:520px;object-fit:contain;background:#0b1017}
+.res-img .imgwrap:active{border-color:rgba(77,155,255,.5)}
+.sheet .res-img img,.sheet .res-imgs .res-img img{max-height:none}
+.opt .res-img{margin:6px auto 8px}
+.imgview{position:fixed;inset:0;z-index:120;background:rgba(5,8,12,.95);display:grid;place-items:center;padding:14px}
+.imgview[hidden]{display:none}
+.imgview img{max-width:100%;max-height:92vh;object-fit:contain;border-radius:10px}
+.imgview .x{position:absolute;top:12px;inset-inline-end:12px;width:40px;height:40px;border-radius:10px;
+  background:rgba(18,24,34,.92);border:1px solid var(--line);color:var(--ink);font-size:16px;display:grid;place-items:center}
+@media (min-width:1024px){
+  .res-imgs:not(.one){grid-template-columns:repeat(auto-fit,minmax(220px,1fr))}
+}
+@media (max-width:1023px){
+  .res-imgs .res-img img,.res-img img{max-height:340px}
+  .imgview .x{width:44px;height:44px}
+}
+
 </style>
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png">
@@ -1479,19 +1508,19 @@ select.inp{appearance:none;background-image:linear-gradient(45deg,transparent 50
         C.ico('spk', 14) + '<span>تقرير جديد جاهز — دوس تسمعه</span></button>'
       : '';
     var resBlock = '';
+    var hasI = res ? (C.hasImg && C.hasImg(res)) : false;
     if (res) {
+      var optImg = parsed.opts.some(function (o) { return C.hasImg && C.hasImg(o.head); });
       if (parsed.opts.length >= 2) {
-        resBlock = '<div class="res' + (needsPick ? ' needs-pick' : '') + '" data-open="' + esc(t.id) + '" role="button" tabindex="0">' +
+        resBlock = '<div class="res' + (needsPick ? ' needs-pick' : '') + (optImg ? ' has-img' : '') + '" data-open="' + esc(t.id) + '" role="button" tabindex="0">' +
           freshBar + '<span class="k">النتيجة · ' + parsed.opts.length + ' اختيارات' + (needsPick ? ' · مستنية اختيارك' : '') + spkBtn(t) + '</span>' +
           (parsed.intro ? '<div class="rich clamp">' + C.richHTML(parsed.intro) + '</div>' : '') +
-          '<div class="rich" style="margin-top:5px">' + parsed.opts.map(function (o) {
-            return '<div>• ' + esc(o.head || ('الخيار ' + o.n)) + '</div>';
-          }).join('') + '</div>' +
+          '<div class="rich" style="margin-top:5px">' + optList(parsed.opts) + '</div>' +
           '<span class="res-more">دوس تقرا النتيجة كاملة</span>' +
         '</div>';
       } else {
-        resBlock = '<div class="res" data-open="' + esc(t.id) + '" role="button" tabindex="0">' + freshBar + '<span class="k">النتيجة' + spkBtn(t) + '</span>' +
-          '<div class="rich clamp">' + C.richHTML(res) + '</div>' +
+        resBlock = '<div class="res' + (hasI ? ' has-img' : '') + '" data-open="' + esc(t.id) + '" role="button" tabindex="0">' + freshBar + '<span class="k">النتيجة' + spkBtn(t) + '</span>' +
+          '<div class="rich' + (hasI ? '' : ' clamp') + '">' + C.richHTML(res) + '</div>' +
           '<span class="res-more">دوس تقرا النتيجة كاملة</span></div>';
       }
     }
@@ -1519,6 +1548,24 @@ select.inp{appearance:none;background-image:linear-gradient(45deg,transparent 50
         (canCancel ? '<button class="btn sm danger" data-cancel="' + esc(t.id) + '">إلغاء</button>' : '') +
       '</div>' +
     '</article>';
+  }
+
+  /* الاختيارات: الصور في شبكة، والنص العادي زي ما هو */
+  function optList(opts) {
+    var out = [], figs = [];
+    function flush() {
+      if (!figs.length) return;
+      out.push('<div class="res-imgs' + (figs.length === 1 ? ' one' : '') + '">' + figs.join('') + '</div>');
+      figs = [];
+    }
+    opts.forEach(function (o) {
+      var pi = C.pickImg ? C.pickImg(o.head) : { url: '', text: o.head };
+      if (pi.url) { figs.push(C.imgFig(pi.url, o.n)); return; }
+      flush();
+      out.push('<div>• ' + esc(o.head || ('الخيار ' + o.n)) + '</div>');
+    });
+    flush();
+    return out.join('');
   }
 
   function spkBtn(t) {
@@ -2040,6 +2087,41 @@ select.inp{appearance:none;background-image:linear-gradient(45deg,transparent 50
     return String(s || '').replace(/[٠-٩]/g, function (d) { return String('٠١٢٣٤٥٦٧٨٩'.indexOf(d)); });
   }
 
+  /* ---------- الصور جوه النتيجة ---------- */
+  var IMG_G = /https?:\/\/[^\s<>"')]+\.(?:png|jpe?g|webp|gif)(?:\?[^\s<>"')]*)?/gi;
+  var IMG_ONE = /https?:\/\/[^\s<>"')]+\.(?:png|jpe?g|webp|gif)(?:\?[^\s<>"')]*)?/i;
+
+  function hasImg(text) { return IMG_ONE.test(String(text || '')); }
+
+  /* أول لينك صورة في النص، والباقي نص عادي */
+  function pickImg(s) {
+    var t = String(s || '');
+    var m = t.match(IMG_ONE);
+    if (!m) return { url: '', text: t.trim() };
+    return { url: m[0], text: t.replace(m[0], ' ').replace(/[|:：\-–]+\s*$/, '').replace(/\s+/g, ' ').trim() };
+  }
+
+  function imgFig(url, label) {
+    if (!IMG_ONE.test(url)) return '';
+    return '<figure class="res-img">' +
+      (label ? '<figcaption class="n">' + esc(label) + '</figcaption>' : '') +
+      '<a class="imgwrap" href="' + esc(url) + '" data-img="' + esc(url) + '" target="_blank" rel="noopener">' +
+      '<img src="' + esc(url) + '" alt="' + esc(label ? ('صورة ' + label) : 'صورة') + '" loading="lazy" decoding="async"></a>' +
+      '</figure>';
+  }
+
+  /* رقم في أول السطر: ١) / 1. / الخيار ١: */
+  function stripLead(s) {
+    var t = String(s || '');
+    var m = t.match(/^\s*(?:#{1,4}\s*)?(?:الخيار|الاختيار|اختيار|Option|option)\s*([٠-٩0-9]+)\s*[:：\-–.)]?\s*/);
+    if (m) return { n: toLatin(m[1]), rest: t.slice(m[0].length) };
+    m = t.match(/^\s*([٠-٩0-9]+)\s*[).\-–:]\s*/);
+    if (m) return { n: toLatin(m[1]), rest: t.slice(m[0].length) };
+    m = t.match(/^\s*[-•*]\s+/);
+    if (m) return { n: '', rest: t.slice(m[0].length) };
+    return { n: '', rest: t };
+  }
+
   /* ---------- نتيجة الطلب: نص + اختيارات ---------- */
   var OPT_RE = /^\s*(?:#{1,4}\s*)?(?:الخيار|الاختيار|اختيار|Option|option)\s*([٠-٩0-9]+)\s*[:：\-–.]?\s*(.*)$/;
   var NUM_RE = /^\s*([٠-٩0-9]+)\s*[).\-–]\s+(.+)$/;
@@ -2077,7 +2159,7 @@ select.inp{appearance:none;background-image:linear-gradient(45deg,transparent 50
 
   function richHTML(text) {
     var t = String(text || '').replace(/\r/g, '');
-    var out = [], para = [], list = null;
+    var out = [], para = [], list = null, figs = [];
     function flushPara() { if (para.length) { out.push('<p>' + para.join('<br>') + '</p>'); para = []; } }
     function flushList() {
       if (list) {
@@ -2085,20 +2167,35 @@ select.inp{appearance:none;background-image:linear-gradient(45deg,transparent 50
         list = null;
       }
     }
+    function flushFigs() {
+      if (!figs.length) return;
+      out.push('<div class="res-imgs' + (figs.length === 1 ? ' one' : '') + '">' + figs.join('') + '</div>');
+      figs = [];
+    }
+    function flushAll() { flushPara(); flushList(); flushFigs(); }
     t.split('\n').forEach(function (raw) {
       var l = raw.replace(/\s+$/, '');
-      if (!l.trim()) { flushPara(); flushList(); return; }
+      if (!l.trim()) { flushAll(); return; }
+      var imgs = l.match(IMG_G);
+      if (imgs && imgs.length) {
+        flushPara(); flushList();
+        var sp = stripLead(l);
+        var rest = sp.rest.replace(IMG_G, ' ').replace(/\s+/g, ' ').replace(/[|:：\-–]+\s*$/, '').trim();
+        if (rest) out.push('<p>' + esc(rest) + '</p>');
+        imgs.forEach(function (u) { figs.push(imgFig(u, sp.n)); });
+        return;
+      }
       var h = l.match(/^\s*#{1,4}\s+(.+)$/);
-      if (h) { flushPara(); flushList(); out.push('<h4>' + esc(h[1]) + '</h4>'); return; }
+      if (h) { flushAll(); out.push('<h4>' + esc(h[1]) + '</h4>'); return; }
       var b = l.match(/^\s*[-•*]\s+(.+)$/);
-      if (b) { flushPara(); if (!list || list.tag !== 'ul') { flushList(); list = { tag: 'ul', items: [] }; } list.items.push(esc(b[1])); return; }
+      if (b) { flushPara(); flushFigs(); if (!list || list.tag !== 'ul') { flushList(); list = { tag: 'ul', items: [] }; } list.items.push(esc(b[1])); return; }
       var o = l.match(NUM_RE);
-      if (o) { flushPara(); if (!list || list.tag !== 'ol') { flushList(); list = { tag: 'ol', items: [] }; } list.items.push(esc(o[2])); return; }
-      if (l.length <= 48 && /[:：]\s*$/.test(l)) { flushPara(); flushList(); out.push('<h4>' + esc(l.replace(/[:：]\s*$/, '')) + '</h4>'); return; }
-      flushList();
+      if (o) { flushPara(); flushFigs(); if (!list || list.tag !== 'ol') { flushList(); list = { tag: 'ol', items: [] }; } list.items.push(esc(o[2])); return; }
+      if (l.length <= 48 && /[:：]\s*$/.test(l)) { flushAll(); out.push('<h4>' + esc(l.replace(/[:：]\s*$/, '')) + '</h4>'); return; }
+      flushList(); flushFigs();
       para.push(esc(l));
     });
-    flushPara(); flushList();
+    flushAll();
     return out.join('');
   }
 
@@ -2188,8 +2285,10 @@ select.inp{appearance:none;background-image:linear-gradient(45deg,transparent 50
       if (parsed.opts.length >= 2) {
         if (parsed.intro) h += '<div class="rich">' + richHTML(parsed.intro) + '</div>';
         h += '<div class="opts">' + parsed.opts.map(function (o, i) {
+          var pi = pickImg(o.head);
           return '<div class="opt"><div class="opt-h"><span class="opt-n">' + esc(o.n) + '</span>' +
-            '<span class="opt-t">' + esc(o.head || ('الخيار ' + o.n)) + '</span></div>' +
+            '<span class="opt-t">' + esc(pi.text || ('الخيار ' + o.n)) + '</span></div>' +
+            (pi.url ? imgFig(pi.url, '') : '') +
             (o.body ? '<div class="opt-b rich">' + richHTML(o.body) + '</div>' : '') +
             '<div class="opt-foot">' +
               '<button class="btn sm primary" data-pick="' + esc(t.id) + '|' + i + '">اختار الخيار ده</button>' +
@@ -2385,6 +2484,45 @@ select.inp{appearance:none;background-image:linear-gradient(45deg,transparent 50
     }
   });
 
+  /* ---------- الصورة بحجمها الكامل ---------- */
+  function ensureViewer() {
+    var v = document.getElementById('imgview');
+    if (v) return v;
+    v = document.createElement('div');
+    v.id = 'imgview';
+    v.className = 'imgview';
+    v.hidden = true;
+    v.innerHTML = '<button type="button" class="x" aria-label="اقفل">✕</button><img alt="">';
+    document.body.appendChild(v);
+    v.addEventListener('click', closeViewer);
+    return v;
+  }
+  function openViewer(url) {
+    if (!IMG_ONE.test(url)) return;
+    var v = ensureViewer();
+    v.querySelector('img').src = url;
+    v.hidden = false;
+    v.__prev = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+  }
+  function closeViewer() {
+    var v = document.getElementById('imgview');
+    if (!v) return;
+    v.hidden = true;
+    v.querySelector('img').src = '';
+    document.body.style.overflow = v.__prev || '';
+  }
+  document.addEventListener('click', function (e) {
+    var a = e.target && e.target.closest && e.target.closest('[data-img]');
+    if (!a) return;
+    e.preventDefault(); e.stopPropagation();
+    openViewer(a.getAttribute('data-img'));
+  }, true);
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeViewer(); });
+
+  C.imgFig = imgFig;
+  C.pickImg = pickImg;
+  C.hasImg = hasImg;
   C.parseResult = parseResult;
   C.richHTML = richHTML;
   C.taskResult = taskResult;
