@@ -593,6 +593,18 @@ select.inp{appearance:none;background-image:linear-gradient(45deg,transparent 50
 .comp-hint{display:flex;align-items:center;gap:6px;margin-top:10px;font-size:11px;color:var(--ink3);line-height:1.6}
 .comp-hint svg{flex:none;opacity:.8}
 
+/* ---------- تقرير جديد جاهز يتسمع ---------- */
+.rep-new{display:flex;align-items:center;gap:8px;width:100%;margin:0 0 8px;padding:9px 11px;border-radius:10px;
+  background:rgba(77,155,255,.10);border:1px solid rgba(77,155,255,.34);color:#cfe4ff;
+  font:inherit;font-size:12.5px;font-weight:600;line-height:1.45;cursor:pointer;text-align:right}
+.rep-new:hover{background:rgba(77,155,255,.17);border-color:rgba(77,155,255,.5)}
+.rep-new:active{background:rgba(77,155,255,.24)}
+.rep-new .ico{flex:0 0 auto;color:var(--accent)}
+.rep-new span{flex:1 1 auto}
+@media (max-width:1023px){
+  .rep-new{font-size:13px;padding:11px 12px;margin-bottom:9px}
+}
+
 </style>
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png">
@@ -1451,11 +1463,16 @@ select.inp{appearance:none;background-image:linear-gradient(45deg,transparent 50
     var needsPick = (t.state === 'waiting' && parsed.opts.length >= 2);
     var canCancel = (t.state === 'open' || t.state === 'in_progress' || t.state === 'waiting') && S.user;
 
+    var fresh = (C.freshReport && C.freshReport(t));
+    var freshBar = fresh
+      ? '<button type="button" class="rep-new" data-speak="' + esc(t.id) + '" data-fresh="' + esc(t.id) + '">' +
+        C.ico('spk', 14) + '<span>تقرير جديد جاهز — دوس تسمعه</span></button>'
+      : '';
     var resBlock = '';
     if (res) {
       if (parsed.opts.length >= 2) {
         resBlock = '<div class="res' + (needsPick ? ' needs-pick' : '') + '" data-open="' + esc(t.id) + '" role="button" tabindex="0">' +
-          '<span class="k">النتيجة · ' + parsed.opts.length + ' اختيارات' + (needsPick ? ' · مستنية اختيارك' : '') + spkBtn(t) + '</span>' +
+          freshBar + '<span class="k">النتيجة · ' + parsed.opts.length + ' اختيارات' + (needsPick ? ' · مستنية اختيارك' : '') + spkBtn(t) + '</span>' +
           (parsed.intro ? '<div class="rich clamp">' + C.richHTML(parsed.intro) + '</div>' : '') +
           '<div class="rich" style="margin-top:5px">' + parsed.opts.map(function (o) {
             return '<div>• ' + esc(o.head || ('الخيار ' + o.n)) + '</div>';
@@ -1463,7 +1480,7 @@ select.inp{appearance:none;background-image:linear-gradient(45deg,transparent 50
           '<span class="res-more">دوس تقرا النتيجة كاملة</span>' +
         '</div>';
       } else {
-        resBlock = '<div class="res" data-open="' + esc(t.id) + '" role="button" tabindex="0"><span class="k">النتيجة' + spkBtn(t) + '</span>' +
+        resBlock = '<div class="res" data-open="' + esc(t.id) + '" role="button" tabindex="0">' + freshBar + '<span class="k">النتيجة' + spkBtn(t) + '</span>' +
           '<div class="rich clamp">' + C.richHTML(res) + '</div>' +
           '<span class="res-more">دوس تقرا النتيجة كاملة</span></div>';
       }
@@ -1495,7 +1512,7 @@ select.inp{appearance:none;background-image:linear-gradient(45deg,transparent 50
   }
 
   function spkBtn(t) {
-    return '<button type="button" class="spk" data-speak="' + esc(t.id) + '" aria-pressed="false" aria-label="اسمع النتيجة" title="اسمع النتيجة">' +
+    return '<button type="button" class="spk" data-speak="' + esc(t.id) + '" aria-pressed="false" aria-label="اسمع التقرير" title="اسمع التقرير">' +
       C.ico('spk', 13) + '</button>';
   }
 
@@ -2157,7 +2174,7 @@ select.inp{appearance:none;background-image:linear-gradient(45deg,transparent 50
 
     if (res) {
       h += '<div class="sheet-sec"><div class="sheet-k">النتيجة' +
-        '<button type="button" class="spk" data-speak="' + esc(t.id) + '" aria-pressed="false" aria-label="اسمع النتيجة" title="اسمع النتيجة">' + C.ico('spk', 13) + '</button></div>';
+        '<button type="button" class="spk" data-speak="' + esc(t.id) + '" aria-pressed="false" aria-label="اسمع التقرير" title="اسمع التقرير">' + C.ico('spk', 13) + '</button></div>';
       if (parsed.opts.length >= 2) {
         if (parsed.intro) h += '<div class="rich">' + richHTML(parsed.intro) + '</div>';
         h += '<div class="opts">' + parsed.opts.map(function (o, i) {
@@ -2384,6 +2401,14 @@ select.inp{appearance:none;background-image:linear-gradient(45deg,transparent 50
 
   var SR = window.SpeechRecognition || window.webkitSpeechRecognition || null;
 
+  /* ---------- ٠) آخر مرة فتح الصفحة: عشان نعرف التقرير اللي لسه جديد ---------- */
+  var LS = {
+    get: function (k) { try { return window.localStorage.getItem(k); } catch (e) { return null; } },
+    set: function (k, v) { try { window.localStorage.setItem(k, String(v)); } catch (e) {} }
+  };
+  var PREV_OPEN = parseInt(LS.get('cr:lastOpen') || '0', 10) || 0;
+  LS.set('cr:lastOpen', Date.now());
+
   /* ---------- ١) الكلام بدل الكتابة ---------- */
   function micBtn() { return document.getElementById('cq-mic'); }
 
@@ -2507,7 +2532,7 @@ select.inp{appearance:none;background-image:linear-gradient(45deg,transparent 50
       var on = V.speakId && btns[i].getAttribute('data-speak') === V.speakId;
       btns[i].classList.toggle('on', !!on);
       btns[i].setAttribute('aria-pressed', on ? 'true' : 'false');
-      btns[i].title = on ? 'اقفل الصوت' : 'اسمع النتيجة';
+      btns[i].title = on ? 'اقفل التقرير' : 'اسمع التقرير';
     }
   }
 
@@ -2517,19 +2542,169 @@ select.inp{appearance:none;background-image:linear-gradient(45deg,transparent 50
     paintSpk();
   }
 
-  function taskText(id) {
-    var t = null, list = S.data.tasks || [];
-    for (var i = 0; i < list.length; i++) if (list[i].id === id) { t = list[i]; break; }
+  function findTask(id) {
+    var list = S.data.tasks || [];
+    for (var i = 0; i < list.length; i++) if (list[i].id === id) return list[i];
+    return null;
+  }
+
+  /* نص نضيف للكلام: من غير نجوم ولا كود ولا لينكات */
+  function clean(s) {
+    return String(s || '')
+      .replace(/```[\s\S]*?```/g, ' ')
+      .replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')
+      .replace(/https?:\/\/\S+/g, ' ')
+      .replace(/[*_#`>]/g, ' ')
+      .replace(/^\s*[-•]\s+/gm, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+  }
+
+  /* أقصر نسخة تقول المعنى: بتقطع عند آخر جملة كاملة لو ينفع */
+  function brief(s, maxWords) {
+    var t = clean(s);
     if (!t) return '';
-    var txt = C.taskResult ? C.taskResult(t) : '';
-    return String(txt || '').replace(/[*_#`>]+/g, ' ').replace(/\s+/g, ' ').trim();
+    var w = t.split(' ');
+    if (w.length <= maxWords) return t.replace(/[.،,;:]+$/, '');
+    var head = w.slice(0, maxWords).join(' ');
+    var m = head.match(/^([\s\S]*[.؟!])\s/);
+    if (m && m[1].split(' ').length >= Math.max(6, Math.round(maxWords * 0.45))) {
+      return m[1].replace(/[.؟!]$/, '');
+    }
+    return head.replace(/[.،,;:]+$/, '');
+  }
+
+  var NUMW = ['', 'واحد', 'اتنين', 'تلاتة', 'أربعة', 'خمسة', 'ستة', 'سبعة', 'تمانية'];
+  function numWord(n) { return NUMW[n] || String(n); }
+
+  function lastAgentNote(t) {
+    var rows = (S.data.activity || []).filter(function (a) {
+      return a.task_id === t.id && String(a.actor_kind || '') === 'agent';
+    });
+    for (var i = 0; i < rows.length; i++) {
+      var d = clean(rows[i].detail || '');
+      if (d) return d;
+    }
+    return '';
+  }
+
+  /* ملاحظة الموظف اللي بتطلب حاجة منه */
+  function lastAgentAsk(t) {
+    var rows = (S.data.activity || []).filter(function (a) {
+      return a.task_id === t.id && String(a.actor_kind || '') === 'agent';
+    });
+    for (var i = 0; i < rows.length; i++) {
+      var act = String(rows[i].action || '');
+      if (/مستني|منك|موافقت|قرار|اختار/.test(act)) return clean(rows[i].detail || act);
+    }
+    return '';
+  }
+
+  /* نشيل المقدمة الزيادة من الملاحظة، ونقفل الجملة بعلامة واحدة */
+  function tidy(s) {
+    var t = clean(s).replace(/^(?:محتاج(?:ة)?|عايز(?:ة)?)\s*(?:قرار|موافقتك|موافقة|حاجة)?\s*[:：]\s*/, '');
+    return t.replace(/[.،,;:]+$/, '');
+  }
+  function sent(s) {
+    var t = tidy(s);
+    if (!t) return '';
+    return /[.؟!]$/.test(t) ? t : t + '.';
+  }
+
+  /* ---------- ٢) التقرير اللي بيتسمع: طلبه، اللي اتعمل، اللي لسه مفتوح، الخطوة الجاية ---------- */
+  function reportScript(t) {
+    if (!t) return '';
+    var res = (C.taskResult ? C.taskResult(t) : '') || '';
+    var parsed = res ? (C.parseResult ? C.parseResult(res) : { opts: [] }) : { opts: [] };
+    var opts = parsed.opts || [];
+    var st = String(t.state || 'open');
+    var needsPick = (st === 'waiting' && opts.length >= 2);
+    var out = [];
+
+    var ask = brief(t.title, 14) || brief(t.body, 14);
+    out.push(ask ? 'طلبك كان: ' + ask + '.' : 'طلب من غير عنوان واضح.');
+
+    var ask2 = lastAgentAsk(t);
+    if (st === 'done') {
+      var got = sent(brief(res, 26));
+      out.push(got ? 'الشغل خلص. ' + got : 'الشغل خلص.');
+    } else if (st === 'waiting') {
+      out.push(needsPick ? 'الشغل جاهز وفيه اختيارات مستنياك.' : 'الشغل جاهز ومستني حاجة منك.');
+    } else if (st === 'in_progress') {
+      var note = ask2 ? '' : sent(brief(lastAgentNote(t), 18));
+      if (ask2) out.push('الشغل لسه ماشي، بس واقف على حاجة منك.');
+      else out.push(note ? 'الشغل لسه ماشي. ' + note : 'الشغل لسه ماشي.');
+    } else if (st === 'blocked') {
+      out.push('الشغل واقف.');
+    } else if (st === 'canceled') {
+      out.push('الطلب ده اتلغى.');
+    } else {
+      out.push('الطلب لسه ما بدأش.');
+    }
+
+    if (needsPick) {
+      var names = opts.slice(0, 3).map(function (o, i) { return brief(o.head || ('الخيار ' + (i + 1)), 6); });
+      out.push('مستني اختيارك من ' + numWord(opts.length) + ': ' + names.join('، ') + '.');
+    } else if (st === 'done') {
+      out.push('مفيش حاجة واقفة عليك.');
+    } else if (st === 'blocked') {
+      var why = sent(brief(lastAgentNote(t), 16));
+      out.push(why ? 'فيه قرار واقف: ' + why : 'فيه قرار واقف ومحتاجك.');
+    } else if (st === 'waiting') {
+      out.push('فيه حاجة مستنياك جوه المهمة.');
+    } else if (ask2) {
+      out.push('فيه حاجة مستنياك: ' + sent(brief(ask2, 16)));
+    } else if (st === 'canceled') {
+      out.push('مفيش حاجة واقفة عليك.');
+    } else {
+      out.push('مفيش قرار مطلوب منك دلوقتي.');
+    }
+
+    if (needsPick) out.push('الخطوة الجاية: افتح المهمة واختار واحد، وأنا أكمّل عليه.');
+    else if (st === 'done') out.push('الخطوة الجاية: مفيش، والنتيجة كاملة على الشاشة.');
+    else if (st === 'blocked') out.push('الخطوة الجاية: افتح المهمة، وقرارك هو اللي هيحرّكها.');
+    else if (st === 'in_progress' && ask2) out.push('الخطوة الجاية: افتح المهمة وشوف اللي محتاج منك.');
+    else if (st === 'in_progress') out.push('الخطوة الجاية: مفيش، وأنا هبلغك أول ما يخلص.');
+    else if (st === 'waiting') out.push('الخطوة الجاية: افتح المهمة وشوف اللي مستني منك.');
+    else if (st === 'canceled') out.push('الخطوة الجاية: مفيش.');
+    else out.push('الخطوة الجاية: هبدأ فيه وأبلغك.');
+
+    return out.join(' ');
+  }
+
+  /* وقت ما النتيجة وصلت: عشان نعرف جديد ولا قديم */
+  function resultTime(t) {
+    var iso = t.result_at || t.completed_at || '';
+    if (iso) { var v = new Date(iso).getTime(); if (v) return v; }
+    var rows = (S.data.activity || []).filter(function (a) {
+      return a.task_id === t.id && String(a.action || '').indexOf('النتيجة') === 0;
+    });
+    if (rows.length) { var v2 = new Date(rows[0].happened_at).getTime(); if (v2) return v2; }
+    return 0;
+  }
+
+  /* تقرير جديد = نتيجته أحدث من آخر مرة فتح الصفحة، ولسه ما اتحكاش */
+  function freshReport(t) {
+    if (!t || !PREV_OPEN) return false;
+    if (!(C.taskResult && C.taskResult(t))) return false;
+    var rt = resultTime(t);
+    if (!rt || rt <= PREV_OPEN) return false;
+    var heard = parseInt(LS.get('cr:heard:' + t.id) || '0', 10) || 0;
+    return rt > heard;
+  }
+
+  function markHeard(id) {
+    LS.set('cr:heard:' + id, Date.now());
+    var bars = document.querySelectorAll('[data-fresh="' + id + '"]');
+    for (var i = 0; i < bars.length; i++) bars[i].parentNode.removeChild(bars[i]);
   }
 
   function speakTask(id) {
     if (!window.speechSynthesis) { C.toast('المتصفح ده مش بيدعم القراءة بالصوت.', 'bad'); return; }
     if (V.speakId === id && speechSynthesis.speaking) { stopSpeak(); return; }
-    var text = taskText(id);
-    if (!text) { C.toast('مفيش نتيجة تتقرا هنا لسه.', 'bad'); return; }
+    var t = findTask(id);
+    var text = reportScript(t);
+    if (!text) { C.toast('مفيش تقرير يتسمع هنا لسه.', 'bad'); return; }
     stopSpeak();
     withVoices(function (voice) {
       if (!voice) {
@@ -2548,7 +2723,10 @@ select.inp{appearance:none;background-image:linear-gradient(45deg,transparent 50
       u.onerror = function () { if (V.speakId === id) { V.speakId = null; paintSpk(); } };
       V.speakId = id;
       paintSpk();
-      try { speechSynthesis.speak(u); } catch (e) { V.speakId = null; paintSpk(); }
+      try {
+        speechSynthesis.speak(u);
+        markHeard(id);
+      } catch (e) { V.speakId = null; paintSpk(); }
     });
   }
 
@@ -2581,6 +2759,8 @@ select.inp{appearance:none;background-image:linear-gradient(45deg,transparent 50
   C.startListening = startListening;
   C.stopListening = stopListening;
   C.speakTask = speakTask;
+  C.reportScript = reportScript;
+  C.freshReport = freshReport;
   C.stopSpeak = stopSpeak;
   C.voiceSupported = { recog: !!SR, speak: !!window.speechSynthesis };
 
