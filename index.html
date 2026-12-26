@@ -605,6 +605,16 @@ select.inp{appearance:none;background-image:linear-gradient(45deg,transparent 50
   .rep-new{font-size:13px;padding:11px 12px;margin-bottom:9px}
 }
 
+/* ---------- الديسكتوب: الصف بعرض المحتوى كله، والأزرار في سطر ---------- */
+@media (min-width:1024px){
+  .main{max-width:1240px;margin-inline:auto;width:100%}
+  .task{grid-template-columns:auto minmax(0,1fr);grid-template-areas:"av body" ". acts"}
+  .task .av{grid-area:av}
+  .task .body{grid-area:body}
+  .task .words,.task .res{width:100%;max-width:100%}
+  .task .acts{grid-area:acts;flex-direction:row;justify-content:flex-start;align-items:center;flex-wrap:wrap;gap:8px;margin-top:2px}
+}
+
 </style>
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png">
