@@ -608,6 +608,7 @@ select.inp{appearance:none;background-image:linear-gradient(45deg,transparent 50
 .rep-audio .rep-fill{height:100%;width:0;background:var(--accent);border-radius:999px;transition:width .15s linear}
 .rep-audio .rep-time{flex:0 0 auto;font-size:11px;color:#a9c3e4;letter-spacing:.3px;font-variant-numeric:tabular-nums}
 .rep-audio audio{display:none}
+.rep-audio.pending .rep-play{opacity:.45;cursor:default}
 .rep-alert .rep-audio{flex:1 1 260px;margin:0;background:transparent;border:0;padding:0}
 .rep-alert .rep-audio .rep-lbl{color:#dbeaff}
 @media (max-width:1023px){
@@ -1291,16 +1292,36 @@ select.inp{appearance:none;background-image:linear-gradient(45deg,transparent 50
     return u.replace(/^task-files\//, '');
   }
 
-  /* توقيع مجموعة مسارات مرة واحدة وتخزينها للجلسة */
-  function signPaths(paths, done) {
+  /* توقيع مجموعة مسارات في بكت معيّن مرة واحدة، وتخزينها للجلسة */
+  function signPaths(bucket, paths, done) {
     if (!client || !paths || !paths.length) return done && done(new Error('off'), 0);
-    client.storage.from('task-files').createSignedUrls(paths, SIGN_TTL).then(function (r) {
+    client.storage.from(bucket).createSignedUrls(paths, SIGN_TTL).then(function (r) {
       var rows = (r && r.data) || [], ok = 0;
       rows.forEach(function (x) {
-        if (x && x.signedUrl && x.path) { S.signed[x.path] = { url: x.signedUrl, exp: Date.now() + SIGN_TTL * 1000 }; ok++; }
+        if (x && x.signedUrl && x.path) {
+          S.signed[bucket + '|' + x.path] = { url: x.signedUrl, exp: Date.now() + SIGN_TTL * 1000 };
+          ok++;
+        }
       });
       done && done(ok ? null : ((r && r.error) || new Error('sign')), ok);
     }).catch(function (e) { done && done(e, 0); });
+  }
+
+  /* اللينك الموقّع من الكاش لو لسه صالح، وإلا فاضي (يتأجل لبعد الرسم) */
+  function signedUrl(bucket, path) {
+    var c = (S.signed || {})[bucket + '|' + path];
+    if (c && c.exp - Date.now() > 60000) return c.url;
+    return '';
+  }
+
+  /* الصوت والتقرير التنفيذي: قيمتهم في الجدول مسار في task-audio، أو لينك كامل */
+  function audioRef(v) {
+    var u = String(v || '');
+    if (!u) return { url: '', path: '' };
+    if (/^https?:/i.test(u)) return { url: u, path: '' };
+    var p = u.replace(/^task-audio\//, '');
+    var c = signedUrl('task-audio', p);
+    return { url: c, path: c ? '' : p };
   }
 
   /* ---------- الكتابة: مشروع جديد ---------- */
@@ -1513,7 +1534,7 @@ select.inp{appearance:none;background-image:linear-gradient(45deg,transparent 50
     ico: ico, ICONS: ICONS, teamCount: teamCount, teamPhrase: teamPhrase, taskRole: taskRole, openTasks: openTasks, pendingAppr: pendingAppr,
     render: render, RENDER: RENDER, refreshTick: refreshTick, typing: typing, renders: function () { return renderCount; }, setView: setView, toast: toast,
     loadAll: loadAll, createTask: createTask, createProject: createProject, uploadFile: uploadFile,
-    signPaths: signPaths, attPathOf: attPathOf,
+    signPaths: signPaths, attPathOf: attPathOf, signedUrl: signedUrl, audioRef: audioRef,
     busyNow: busyNow, pollMs: pollMs, pollNote: pollNote, inProgNote: inProgNote,
     signIn: signIn, signUp: signUp, signOut: signOut,
     setMode: setMode, paintConn: paintConn, firstLine: firstLine
@@ -1636,9 +1657,7 @@ select.inp{appearance:none;background-image:linear-gradient(45deg,transparent 50
     var u = String((f && f.url) || '');
     if (/^https?:/i.test(u)) return u;
     var p = (C.attPathOf ? C.attPathOf(f) : u);
-    var c = (S.signed || {})[p];
-    if (c && c.exp - Date.now() > 60000) return c.url;
-    return '';
+    return C.signedUrl ? C.signedUrl('task-files', p) : '';
   }
 
   /* في الصف: الصورة مصغّرة تفتح كبيرة، وأي ملف تاني اسمه وحجمه */
@@ -1662,30 +1681,63 @@ select.inp{appearance:none;background-image:linear-gradient(45deg,transparent 50
     }).join('') + '</div>';
   }
 
-  /* بعد كل رسم: توقيع اللي لسه مش موقّع، وملء الصور واللينكات */
+  /* بعد كل رسم: توقيع اللي لسه مش موقّع في البكت الصح، وملء الصور واللينكات والصوت */
+  var ATT_BUCKET = { 'data-att-src': 'task-files', 'data-att-href': 'task-files', 'data-att-img': 'task-files', 'data-att-audio': 'task-audio' };
+  var ATT_ATTRS = ['data-att-src', 'data-att-href', 'data-att-img', 'data-att-audio'];
   C.signAttachments = function () {
-    var els = [].slice.call(document.querySelectorAll('[data-att-src],[data-att-href],[data-att-img]'));
+    var els = [].slice.call(document.querySelectorAll('[data-att-src],[data-att-href],[data-att-img],[data-att-audio]'));
     if (!els.length) return;
-    var paths = [], seen = {};
+    var jobs = [], want = {}, seen = {};
     els.forEach(function (el) {
-      ['data-att-src', 'data-att-href', 'data-att-img'].forEach(function (a) {
-        var p = el.getAttribute(a);
-        if (p && !seen[p]) { seen[p] = 1; paths.push(p); }
+      ATT_ATTRS.forEach(function (a) {
+        if (!el.hasAttribute(a)) return;
+        var p = el.getAttribute(a), bucket = ATT_BUCKET[a];
+        jobs.push({ el: el, attr: a, bucket: bucket, path: p });
+        if (!seen[bucket + '|' + p]) { seen[bucket + '|' + p] = 1; want[bucket] = want[bucket] || []; want[bucket].push(p); }
       });
     });
     function paint() {
-      els.forEach(function (el) {
-        var p = el.getAttribute('data-att-src') || el.getAttribute('data-att-href') || el.getAttribute('data-att-img');
-        var c = p ? (S.signed || {})[p] : null;
-        if (!c || c.exp - Date.now() < 60000) return;
-        if (el.hasAttribute('data-att-img')) el.src = c.url;
-        if (el.hasAttribute('data-att-src')) { el.setAttribute('data-img', c.url); el.removeAttribute('data-att-src'); el.classList.remove('pending'); }
-        if (el.hasAttribute('data-att-href')) { el.setAttribute('href', c.url); el.removeAttribute('data-att-href'); }
+      jobs.forEach(function (j) {
+        var u = C.signedUrl ? C.signedUrl(j.bucket, j.path) : '';
+        if (!u) return;
+        var el = j.el;
+        if (j.attr === 'data-att-img') el.src = u;
+        else if (j.attr === 'data-att-audio') {
+          el.src = u; el.removeAttribute('data-att-audio');
+          try { el.load(); } catch (e) {}
+          var box = el.closest ? el.closest('.rep-audio') : null;
+          if (box) box.classList.remove('pending');
+        } else if (j.attr === 'data-att-src') {
+          el.setAttribute('data-img', u); el.removeAttribute('data-att-src'); el.classList.remove('pending');
+        } else if (j.attr === 'data-att-href') {
+          el.setAttribute('href', u); el.removeAttribute('data-att-href');
+        }
       });
     }
-    var missing = paths.filter(function (p) { var c = S.signed[p]; return !(c && c.exp - Date.now() > 60000); });
-    if (!missing.length) { paint(); return; }
-    if (C.signPaths) C.signPaths(missing, function () { paint(); });
+    var buckets = Object.keys(want), pending = 0, failed = {};
+    buckets.forEach(function (b) {
+      var missing = want[b].filter(function (p) { return !(C.signedUrl && C.signedUrl(b, p)); });
+      if (!missing.length) return;
+      pending++;
+      C.signPaths(b, missing, function (err) {
+        pending--;
+        if (err) failed[b] = 1;
+        if (!pending) after();
+      });
+    });
+    function after() {
+      paint();
+      /* مسار مش راضي يتوقّع: منسيبش زرار ميت في الصف */
+      if (failed['task-audio']) {
+        jobs.forEach(function (j) {
+          if (j.attr !== 'data-att-audio') return;
+          if (C.signedUrl && C.signedUrl('task-audio', j.path)) return;
+          var box = j.el.closest ? j.el.closest('.rep-audio') : null;
+          if (box && box.parentNode) box.parentNode.removeChild(box);
+        });
+      }
+    }
+    if (!pending) { paint(); return; }
   };
   C.attachBlock = attachBlock;
   C.attsOf = attsOf;
@@ -3006,7 +3058,12 @@ select.inp{appearance:none;background-image:linear-gradient(45deg,transparent 50
   /* ---------- ٢) التقرير الصوتي: ملف mp3 من report_audio ---------- */
   var A = { id: null, el: null };          /* التقرير الشغال دلوقتي */
 
-  function reportAudio(t) { return t && t.report_audio ? String(t.report_audio) : ''; }
+  /* الصوت بقى مسار في بكت خاص: بنوقّعه وقت الرسم. لينك كامل بيتم زي ما هو */
+  function audioOf(t) {
+    return (C.audioRef ? C.audioRef(t && t.report_audio) : { url: (t && t.report_audio) || '', path: '' });
+  }
+  function reportAudio(t) { return audioOf(t).url; }
+  function hasAudio(t) { return !!(t && t.report_audio); }
 
   function findTask(id) {
     var list = S.data.tasks || [];
@@ -3041,7 +3098,7 @@ select.inp{appearance:none;background-image:linear-gradient(45deg,transparent 50
   /* جديد = عنده ملف صوتي، ولسه ما اتسمعش ولا اتفتح، ومن آخر أسبوع */
   function freshReport(t) {
     if (!t) return false;
-    if (!reportAudio(t)) return false;
+    if (!hasAudio(t)) return false;
     var rt = resultTime(t);
     if (!rt) return false;
     if (Date.now() - rt > WEEK) return false;
@@ -3068,29 +3125,30 @@ select.inp{appearance:none;background-image:linear-gradient(45deg,transparent 50
   function markSeen(id) { LS.set('cr:seen:' + id, Date.now()); dropMarks(id); }
 
   /* المشغّل نفسه: زرار، خط تقدم، والمدة */
-  function playerHTML(id, url, isNew) {
-    return '<div class="rep-audio' + (isNew ? ' new' : '') + '" data-audio-id="' + esc(id) + '">' +
+  function playerHTML(id, url, isNew, path) {
+    return '<div class="rep-audio' + (isNew ? ' new' : '') + (url ? '' : ' pending') + '" data-audio-id="' + esc(id) + '">' +
       (isNew ? '<span class="rep-lbl">تقرير جديد جاهز — دوس تسمعه</span>' : '') +
       '<button type="button" class="rep-play" data-audio="' + esc(id) + '" aria-label="اسمع التقرير" title="اسمع التقرير">' +
         '<span class="i-play">' + C.ico('play', 13) + '</span>' +
         '<span class="i-pause">' + C.ico('pause', 13) + '</span></button>' +
       '<div class="rep-bar"><div class="rep-fill"></div></div>' +
       '<span class="rep-time">—</span>' +
-      '<audio preload="metadata" src="' + esc(url) + '"></audio>' +
+      (url ? '<audio preload="metadata" src="' + esc(url) + '"></audio>'
+           : '<audio preload="none" data-att-audio="' + esc(path || '') + '"></audio>') +
       '</div>';
   }
 
   function audioPlayer(t) {
-    var url = reportAudio(t);
-    if (!url) return '';
-    return playerHTML(t.id, url, freshReport(t));
+    var m = audioOf(t);
+    if (!m.url && !m.path) return '';
+    return playerHTML(t.id, m.url, freshReport(t), m.path);
   }
 
   /* التقرير التنفيذي: نفس المشغّل، على audio_url */
   function briefPlayer(b) {
-    var url = b && b.audio_url ? String(b.audio_url) : '';
-    if (!url) return '';
-    return playerHTML('brief:' + b.id, url, false);
+    var m = C.audioRef ? C.audioRef(b && b.audio_url) : { url: (b && b.audio_url) || '', path: '' };
+    if (!m.url && !m.path) return '';
+    return playerHTML('brief:' + b.id, m.url, false, m.path);
   }
 
   function paintOne(el) {
@@ -3143,6 +3201,7 @@ select.inp{appearance:none;background-image:linear-gradient(45deg,transparent 50
     if (!el) return;
     var a = el.querySelector('audio');
     if (!a) return;
+    if (!a.getAttribute('src')) return;   /* المسار لسه بيتوقّع */
     if (!a.paused) { a.pause(); return; }
     var others = document.querySelectorAll('[data-audio-id] audio');
     for (var k = 0; k < others.length; k++) if (others[k] !== a) { try { others[k].pause(); } catch (e) {} }
