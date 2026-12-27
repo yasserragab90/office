@@ -664,7 +664,13 @@ select.inp{appearance:none;background-image:linear-gradient(45deg,transparent 50
 .brief-h{display:flex;align-items:baseline;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:2px}
 .brief-h h2{margin:0;font-size:15px;font-weight:700;color:#e8f0ff;letter-spacing:.2px}
 .brief-t{font-size:11.5px;color:var(--ink3);font-variant-numeric:tabular-nums}
-.brief-b{white-space:pre-wrap;word-break:break-word;font-size:13px;line-height:1.9;color:var(--ink2);margin-top:10px}
+.brief-bwrap{position:relative;margin-top:10px}
+.brief-b{white-space:pre-wrap;word-break:break-word;font-size:13px;line-height:1.9;color:var(--ink2)}
+.brief-bwrap.cap .brief-b{max-height:calc(1.9em * 4);overflow:hidden}
+.brief-bwrap.cap::after{content:'';position:absolute;inset-inline:0;bottom:0;height:.95em;pointer-events:none;
+  background:linear-gradient(180deg,rgba(11,15,24,0),rgba(11,15,24,.9))}
+.brief-more{margin-top:9px}
+.brief-more[hidden]{display:none}
 .brief .rep-audio{margin:10px 0 0;background:rgba(255,255,255,.035);border-color:rgba(77,155,255,.2)}
 
 /* ---------- مرفقات الطلب ---------- */
@@ -692,7 +698,6 @@ select.inp{appearance:none;background-image:linear-gradient(45deg,transparent 50
 .atts .att-file .s{color:var(--ink3);font-variant-numeric:tabular-nums}
 @media (max-width:1023px){
   .brief{padding:12px 13px;margin-bottom:14px}
-  .brief-b{font-size:13px;line-height:1.95}
   .ta-wrap .clip{width:38px;height:38px}
   .atts .att-img{width:84px;height:84px}
 }
@@ -1060,6 +1065,9 @@ select.inp{appearance:none;background-image:linear-gradient(45deg,transparent 50
     cap: { queue: false },
     data: { projects: [], tasks: [], activity: [], approvals: [], content: [], channels: [], metrics: [], members: [], briefs: [] },
     attach: [],
+    signed: {},        /* لينكات موقّعة للمرفقات، للجلسة */
+    briefOpen: false,  /* التقرير التنفيذي: مقفول ولا مفتوح */
+    briefOpenId: null,
     view: 'dash',
     filter: 'all',
     proj: null,
@@ -1261,7 +1269,9 @@ select.inp{appearance:none;background-image:linear-gradient(45deg,transparent 50
   }
 
   /* ---------- رفع ملف لمرفقات الطلب ---------- */
-  /* البكت task-files خاص، فبنجيب لينك موقّع من الجلسة بتاعته ونحفظه مع الصف */
+  /* البكت task-files خاص: بنحفظ مسار الملف جوه الصف، والصفحة بتوقّع لينك
+     من الجلسة كل مرة بيرسم فيها، فاللينك ما بيموتش ورا تاريخ قديم */
+  var SIGN_TTL = 3600;
   function uploadFile(file, done) {
     if (!client || !S.user) return done && done(new Error('محتاج تكون داخل الأول.'));
     var nm = String(file.name || 'file');
@@ -1270,12 +1280,27 @@ select.inp{appearance:none;background-image:linear-gradient(45deg,transparent 50
     var st = client.storage.from('task-files');
     st.upload(path, file, { upsert: false, contentType: file.type || 'application/octet-stream' }).then(function (r) {
       if (r.error) return done && done(r.error);
-      st.createSignedUrl(path, 31536000).then(function (s) {
-        var u = s && s.data ? s.data.signedUrl : '';
-        if (!u) return done && done((s && s.error) || new Error('مش قادر أعمل لينك للملف.'));
-        done && done(null, { name: nm, url: u, mime: file.type || 'application/octet-stream', size: file.size || 0 });
-      }).catch(function (e) { done && done(e); });
+      done && done(null, { name: nm, url: path, mime: file.type || 'application/octet-stream', size: file.size || 0 });
     }).catch(function (e) { done && done(e); });
+  }
+
+  /* مسار الملف جوه البكت (أو فاضي لو القيمة لينك كامل) */
+  function attPathOf(f) {
+    var u = String((f && f.url) || '');
+    if (!u || /^https?:/i.test(u)) return '';
+    return u.replace(/^task-files\//, '');
+  }
+
+  /* توقيع مجموعة مسارات مرة واحدة وتخزينها للجلسة */
+  function signPaths(paths, done) {
+    if (!client || !paths || !paths.length) return done && done(new Error('off'), 0);
+    client.storage.from('task-files').createSignedUrls(paths, SIGN_TTL).then(function (r) {
+      var rows = (r && r.data) || [], ok = 0;
+      rows.forEach(function (x) {
+        if (x && x.signedUrl && x.path) { S.signed[x.path] = { url: x.signedUrl, exp: Date.now() + SIGN_TTL * 1000 }; ok++; }
+      });
+      done && done(ok ? null : ((r && r.error) || new Error('sign')), ok);
+    }).catch(function (e) { done && done(e, 0); });
   }
 
   /* ---------- الكتابة: مشروع جديد ---------- */
@@ -1488,6 +1513,7 @@ select.inp{appearance:none;background-image:linear-gradient(45deg,transparent 50
     ico: ico, ICONS: ICONS, teamCount: teamCount, teamPhrase: teamPhrase, taskRole: taskRole, openTasks: openTasks, pendingAppr: pendingAppr,
     render: render, RENDER: RENDER, refreshTick: refreshTick, typing: typing, renders: function () { return renderCount; }, setView: setView, toast: toast,
     loadAll: loadAll, createTask: createTask, createProject: createProject, uploadFile: uploadFile,
+    signPaths: signPaths, attPathOf: attPathOf,
     busyNow: busyNow, pollMs: pollMs, pollNote: pollNote, inProgNote: inProgNote,
     signIn: signIn, signUp: signUp, signOut: signOut,
     setMode: setMode, paintConn: paintConn, firstLine: firstLine
@@ -1605,21 +1631,62 @@ select.inp{appearance:none;background-image:linear-gradient(45deg,transparent 50
     return a.filter(function (f) { return f && f.url; });
   }
 
+  /* لينك المرفق: العام زي ما هو، والخاص بيتوقّع للجلسة (وإلا بيتأجل لبعد الرسم) */
+  function attUrl(f) {
+    var u = String((f && f.url) || '');
+    if (/^https?:/i.test(u)) return u;
+    var p = (C.attPathOf ? C.attPathOf(f) : u);
+    var c = (S.signed || {})[p];
+    if (c && c.exp - Date.now() > 60000) return c.url;
+    return '';
+  }
+
   /* في الصف: الصورة مصغّرة تفتح كبيرة، وأي ملف تاني اسمه وحجمه */
   function attachBlock(t) {
     var list = attsOf(t);
     if (!list.length) return '';
     return '<div class="atts">' + list.map(function (f) {
       var nm = String(f.name || 'ملف');
+      var u = attUrl(f);
+      var p = u ? '' : (C.attPathOf ? C.attPathOf(f) : '');
       if (/^image\//.test(String(f.mime || ''))) {
-        return '<button type="button" class="att-img" data-img="' + esc(f.url) + '" title="' + esc(nm) + '" aria-label="' + esc(nm) + '">' +
-          '<img src="' + esc(f.url) + '" alt="' + esc(nm) + '" loading="lazy"></button>';
+        return '<button type="button" class="att-img' + (u ? '' : ' pending') + '"' +
+          (u ? ' data-img="' + esc(u) + '"' : ' data-att-src="' + esc(p) + '"') +
+          ' title="' + esc(nm) + '" aria-label="' + esc(nm) + '">' +
+          '<img ' + (u ? 'src="' + esc(u) + '"' : 'data-att-img="' + esc(p) + '"') + ' alt="' + esc(nm) + '" loading="lazy"></button>';
       }
-      return '<a class="att-file" href="' + esc(f.url) + '" target="_blank" rel="noopener">' +
+      return '<a class="att-file" ' + (u ? 'href="' + esc(u) + '"' : 'data-att-href="' + esc(p) + '" href="#"') +
+        ' target="_blank" rel="noopener">' +
         '<span class="ico">' + C.ico('clip', 14) + '</span>' +
         '<span class="n">' + esc(nm) + '</span><span class="s">' + sizeLabel(f.size) + '</span></a>';
     }).join('') + '</div>';
   }
+
+  /* بعد كل رسم: توقيع اللي لسه مش موقّع، وملء الصور واللينكات */
+  C.signAttachments = function () {
+    var els = [].slice.call(document.querySelectorAll('[data-att-src],[data-att-href],[data-att-img]'));
+    if (!els.length) return;
+    var paths = [], seen = {};
+    els.forEach(function (el) {
+      ['data-att-src', 'data-att-href', 'data-att-img'].forEach(function (a) {
+        var p = el.getAttribute(a);
+        if (p && !seen[p]) { seen[p] = 1; paths.push(p); }
+      });
+    });
+    function paint() {
+      els.forEach(function (el) {
+        var p = el.getAttribute('data-att-src') || el.getAttribute('data-att-href') || el.getAttribute('data-att-img');
+        var c = p ? (S.signed || {})[p] : null;
+        if (!c || c.exp - Date.now() < 60000) return;
+        if (el.hasAttribute('data-att-img')) el.src = c.url;
+        if (el.hasAttribute('data-att-src')) { el.setAttribute('data-img', c.url); el.removeAttribute('data-att-src'); el.classList.remove('pending'); }
+        if (el.hasAttribute('data-att-href')) { el.setAttribute('href', c.url); el.removeAttribute('data-att-href'); }
+      });
+    }
+    var missing = paths.filter(function (p) { var c = S.signed[p]; return !(c && c.exp - Date.now() > 60000); });
+    if (!missing.length) { paint(); return; }
+    if (C.signPaths) C.signPaths(missing, function () { paint(); });
+  };
   C.attachBlock = attachBlock;
   C.attsOf = attsOf;
 
@@ -1628,8 +1695,10 @@ select.inp{appearance:none;background-image:linear-gradient(45deg,transparent 50
     var list = S.attach || [];
     return list.map(function (f, i) {
       var nm = String(f.name || 'ملف');
+      var u = attUrl(f);
+      var p = u ? '' : (C.attPathOf ? C.attPathOf(f) : '');
       return '<span class="att-chip">' +
-        (/^image\//.test(String(f.mime || '')) ? '<img src="' + esc(f.url) + '" alt="">' : '') +
+        (/^image\//.test(String(f.mime || '')) ? '<img ' + (u ? 'src="' + esc(u) + '"' : 'data-att-img="' + esc(p) + '"') + ' alt="">' : '') +
         '<span class="n">' + esc(nm) + '</span><span class="s">' + sizeLabel(f.size) + '</span>' +
         '<button type="button" data-rm-att="' + i + '" aria-label="شيل الملف" title="شيل">✕</button></span>';
     }).join('');
@@ -1649,13 +1718,28 @@ select.inp{appearance:none;background-image:linear-gradient(45deg,transparent 50
     var b = list[0];
     var body = String(b.body || '');
     var when = (b.created_at && C.fmtDT) ? C.fmtDT(b.created_at) : '';
+    var open = !!S.briefOpen && S.briefOpenId === b.id;
     return '<section class="brief" aria-label="التقرير التنفيذي">' +
       '<div class="brief-h"><h2>التقرير التنفيذي</h2>' +
         (when ? '<span class="brief-t">اتعمل ' + esc(when) + '</span>' : '') + '</div>' +
       (C.briefPlayer ? C.briefPlayer(b) : '') +
-      (body ? '<div class="brief-b">' + esc(body) + '</div>' : '') +
+      (body ? '<div class="brief-bwrap' + (open ? '' : ' cap') + '"><div class="brief-b">' + esc(body) + '</div></div>' +
+        '<button type="button" class="btn sm brief-more" data-brief-toggle="1"' + (open ? '' : ' hidden') + '>' +
+        (open ? 'اخفي' : 'اقرا التقرير كله') + '</button>' : '') +
       '</section>';
   }
+
+  /* لو التقرير قصير وبيبان كله في الأربع سطور، الزرار مالوش لازمة */
+  C.afterBrief = function () {
+    var wrap = document.querySelector('.brief-bwrap');
+    var btn = document.querySelector('[data-brief-toggle]');
+    if (!wrap || !btn) return;
+    var b = wrap.querySelector('.brief-b');
+    if (!b) return;
+    if (!wrap.classList.contains('cap')) { btn.hidden = false; return; }
+    if (b.scrollHeight - b.clientHeight <= 4) { wrap.classList.remove('cap'); btn.hidden = true; }
+    else btn.hidden = false;
+  };
 
   /* ---------- صف مهمة ---------- */
   function taskRow(t) {
@@ -2249,6 +2333,7 @@ select.inp{appearance:none;background-image:linear-gradient(45deg,transparent 50
             left--;
             if (err) failed++; else S.attach.push(att);
             if (C.paintAttach) C.paintAttach();
+            if (C.signAttachments) C.signAttachments();
             if (!left) {
               clip.disabled = false; clip.classList.remove('busy');
               if (!m2) return;
@@ -2259,13 +2344,28 @@ select.inp{appearance:none;background-image:linear-gradient(45deg,transparent 50
         });
       });
     }
+    /* المستمعين دول على مستوى الصفحة: بنربطهم مرة واحدة بس، مش مع كل رسم */
+    if (!document.__crOnce) document.__crOnce = {};
+    if (!document.__crOnce.att) {
+    document.__crOnce.att = 1;
     document.addEventListener('click', function (e) {
+      var bt = e.target && e.target.closest ? e.target.closest('[data-brief-toggle]') : null;
+      if (bt) {
+        e.preventDefault();
+        var br = (S.data.briefs || [])[0];
+        var same = !!S.briefOpen && S.briefOpenId === (br && br.id);
+        S.briefOpen = !same;
+        S.briefOpenId = br ? br.id : null;
+        C.render();
+        return;
+      }
       var rm = e.target && e.target.closest ? e.target.closest('[data-rm-att]') : null;
       if (!rm) return;
       e.preventDefault();
       var i = parseInt(rm.getAttribute('data-rm-att'), 10);
       if (S.attach && S.attach[i]) { S.attach.splice(i, 1); if (C.paintAttach) C.paintAttach(); }
     });
+    }
 
     document.querySelectorAll('[data-qa]').forEach(function (b) {
       b.addEventListener('click', function () {
@@ -2585,6 +2685,7 @@ select.inp{appearance:none;background-image:linear-gradient(45deg,transparent 50
     document.getElementById('sheet-body').innerHTML = h;
     if (C.wireAudio) { try { C.wireAudio(); } catch (e) {} }
     if (C.paintAudio) { try { C.paintAudio(); } catch (e) {} }
+    if (C.signAttachments) { try { C.signAttachments(); } catch (e) {} }
     sheet.classList.add('open');
     document.body.style.overflow = 'hidden';
     if (C.markSeen) { try { C.markSeen(t.id); } catch (e) {} }
@@ -3067,7 +3168,11 @@ select.inp{appearance:none;background-image:linear-gradient(45deg,transparent 50
   }, true);
 
   /* أي رسم جديد بيعيد بناء الصفوف: نرجّع حالة المايك والمشغّل */
-  window.__CR_AFTER_RENDER = function () { paintMic(); wireAudio(); paintAudio(); };
+  window.__CR_AFTER_RENDER = function () {
+    paintMic(); wireAudio(); paintAudio();
+    if (C.signAttachments) { try { C.signAttachments(); } catch (e) {} }
+    if (C.afterBrief) { try { C.afterBrief(); } catch (e) {} }
+  };
 
   window.addEventListener('beforeunload', function () { if (V.listening) stopListening(); });
 
