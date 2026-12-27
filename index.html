@@ -570,7 +570,7 @@ select.inp{appearance:none;background-image:linear-gradient(45deg,transparent 50
 
 /* ---- الصوت: مايك في مربع الطلب، وسماعة على كل نتيجة ---- */
 .ta-wrap{position:relative;display:block}
-.ta-wrap textarea{width:100%;padding-bottom:48px}
+.ta-wrap textarea{width:100%;padding-bottom:48px;resize:none}
 .mic{
   position:absolute;inset-inline-start:8px;bottom:8px;display:inline-flex;align-items:center;gap:6px;
   height:34px;padding:0 12px;border-radius:10px;background:var(--panel3);border:1px solid var(--line);
@@ -656,6 +656,45 @@ select.inp{appearance:none;background-image:linear-gradient(45deg,transparent 50
 @media (max-width:1023px){
   .rep-alert .grow{font-size:13px}
   .rep-alert .btn{flex:1 1 auto}
+}
+
+/* ---------- التقرير التنفيذي ---------- */
+.brief{background:linear-gradient(180deg,rgba(77,155,255,.10),rgba(77,155,255,.025));border:1px solid rgba(77,155,255,.28);
+  border-radius:var(--radius);padding:14px 16px;margin:0 0 16px;box-shadow:var(--shadow)}
+.brief-h{display:flex;align-items:baseline;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:2px}
+.brief-h h2{margin:0;font-size:15px;font-weight:700;color:#e8f0ff;letter-spacing:.2px}
+.brief-t{font-size:11.5px;color:var(--ink3);font-variant-numeric:tabular-nums}
+.brief-b{white-space:pre-wrap;word-break:break-word;font-size:13px;line-height:1.9;color:var(--ink2);margin-top:10px}
+.brief .rep-audio{margin:10px 0 0;background:rgba(255,255,255,.035);border-color:rgba(77,155,255,.2)}
+
+/* ---------- مرفقات الطلب ---------- */
+.ta-wrap .clip{position:absolute;inset-inline-end:8px;bottom:8px;width:34px;height:34px;display:grid;place-items:center;
+  border-radius:10px;background:var(--panel3);border:1px solid var(--line);color:var(--ink2);cursor:pointer;padding:0}
+.ta-wrap .clip:hover{color:var(--ink);border-color:#33415a}
+.ta-wrap .clip.busy{opacity:.5;cursor:progress}
+.att-chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:9px}
+.att-chip{display:inline-flex;align-items:center;gap:7px;max-width:100%;padding:4px 6px 4px 8px;border-radius:10px;
+  background:var(--panel3);border:1px solid var(--line);font-size:11.5px;color:var(--ink2)}
+.att-chip img{width:26px;height:26px;border-radius:6px;object-fit:cover;display:block;flex:none}
+.att-chip .n{max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.att-chip .s{color:var(--ink3);font-variant-numeric:tabular-nums;flex:none}
+.att-chip button{width:22px;height:22px;flex:none;border-radius:7px;border:1px solid var(--line);background:transparent;
+  color:var(--ink3);cursor:pointer;padding:0;font-size:11px;line-height:1;font-family:inherit}
+.att-chip button:hover{color:#ff9a8d;border-color:rgba(239,106,90,.45)}
+.atts{display:flex;flex-wrap:wrap;align-items:center;gap:9px;margin-top:10px}
+.atts .att-img{width:76px;height:76px;padding:0;border-radius:10px;overflow:hidden;border:1px solid var(--line);
+  background:#0b1017;cursor:zoom-in;flex:none}
+.atts .att-img img{width:100%;height:100%;object-fit:cover;display:block}
+.atts .att-file{display:inline-flex;align-items:center;gap:7px;max-width:100%;padding:7px 10px;border-radius:10px;
+  background:var(--panel3);border:1px solid var(--line);color:var(--ink2);font-size:11.5px;text-decoration:none}
+.atts .att-file:hover{color:var(--ink);border-color:#33415a}
+.atts .att-file .n{max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.atts .att-file .s{color:var(--ink3);font-variant-numeric:tabular-nums}
+@media (max-width:1023px){
+  .brief{padding:12px 13px;margin-bottom:14px}
+  .brief-b{font-size:13px;line-height:1.95}
+  .ta-wrap .clip{width:38px;height:38px}
+  .atts .att-img{width:84px;height:84px}
 }
 
 </style>
@@ -934,7 +973,8 @@ select.inp{appearance:none;background-image:linear-gradient(45deg,transparent 50
     plus: '<path d="M12 5v14M5 12h14"/>',
     play: '<path d="M8 5.2v13.6L19.2 12z" fill="currentColor" stroke="none"/>',
     pause: '<rect x="8" y="5" width="3.4" height="14" rx="1" fill="currentColor" stroke="none"/><rect x="13.2" y="5" width="3.4" height="14" rx="1" fill="currentColor" stroke="none"/>',
-    check: '<path d="M4.5 12.5l5 5L20 7"/>'
+    check: '<path d="M4.5 12.5l5 5L20 7"/>',
+    clip: '<path d="M20.2 11.6l-8.1 8.1a4.6 4.6 0 0 1-6.5-6.5l8.5-8.5a3.1 3.1 0 0 1 4.4 4.4l-8.5 8.5a1.6 1.6 0 0 1-2.2-2.2l7.7-7.7"/>'
   };
   function ico(name, size) {
     var p = ICONS[name] || ICONS.dash;
@@ -1018,7 +1058,8 @@ select.inp{appearance:none;background-image:linear-gradient(45deg,transparent 50
     mode: 'boot',        // boot | out | live | err | preview
     user: null,
     cap: { queue: false },
-    data: { projects: [], tasks: [], activity: [], approvals: [], content: [], channels: [], metrics: [], members: [] },
+    data: { projects: [], tasks: [], activity: [], approvals: [], content: [], channels: [], metrics: [], members: [], briefs: [] },
+    attach: [],
     view: 'dash',
     filter: 'all',
     proj: null,
@@ -1139,9 +1180,11 @@ select.inp{appearance:none;background-image:linear-gradient(45deg,transparent 50
       readTable('content_items', { order: 'created_at', asc: false, limit: 200 }),
       readTable('channels', { order: 'created_at' }),
       readTable('platform_metrics', { order: 'metric_date', asc: false, limit: 200 }),
-      readTable('project_members')
+      readTable('project_members'),
+      /* التقرير التنفيذي: لو الجدول لسه مش موجود أو مش مسموح، الصفحة تكمل من غيره */
+      readTable('briefs', { order: 'created_at', asc: false, limit: 3 })
     ]).then(function (rs) {
-      var bad = rs.filter(function (r) { return r.error; });
+      var bad = rs.filter(function (r) { return r.error && r.name !== 'briefs'; });
       if (bad.length) {
         setMode('err', bad[0].error.message || '');
         render();
@@ -1150,7 +1193,7 @@ select.inp{appearance:none;background-image:linear-gradient(45deg,transparent 50
       var d = S.data;
       d.projects = rs[0].rows; d.tasks = rs[1].rows; d.activity = rs[2].rows;
       d.approvals = rs[3].rows; d.content = rs[4].rows; d.channels = rs[5].rows;
-      d.metrics = rs[6].rows; d.members = rs[7].rows;
+      d.metrics = rs[6].rows; d.members = rs[7].rows; d.briefs = (rs[8] && rs[8].rows) || [];
       S.readAt = new Date().toISOString();
       setMode('live');
       render();
@@ -1168,7 +1211,7 @@ select.inp{appearance:none;background-image:linear-gradient(45deg,transparent 50
   }
 
   /* ---------- الكتابة: طلب جديد ---------- */
-  function createTask(projectId, role, words, done) {
+  function createTask(projectId, role, words, done, files) {
     if (!client || !S.user) return done && done(new Error('out'));
     var base = {
       project_id: projectId,
@@ -1177,6 +1220,7 @@ select.inp{appearance:none;background-image:linear-gradient(45deg,transparent 50
       state: 'open',
       source: 'screen'
     };
+    if (files && files.length) base.attachments = files;
 
     function logIt(t) {
       var act = {
@@ -1190,6 +1234,13 @@ select.inp{appearance:none;background-image:linear-gradient(45deg,transparent 50
     function insert(row, isRetry) {
       client.from('tasks').insert(row).select('id,created_at').single().then(function (r) {
         if (!r.error) return logIt(r.data);
+        var emsg = String((r.error && r.error.message) || '');
+        /* عمود المرفقات لسه مش موجود: نسجّل الطلب من غيره بدل ما يضيع */
+        if (row.attachments && /attachment/i.test(emsg)) {
+          var noAtt = {};
+          for (var kk in row) if (kk !== 'attachments') noAtt[kk] = row[kk];
+          return insert(noAtt, true);
+        }
         /* الجدول عنده عمود الدور، بس لسه مش مسموح بالوظيفة دي:
            بنسجّلها في source_ref ونكمّل، عشان الطلب ما يضيعش */
         if (!isRetry && row.assignee_role && String(r.error.code) === '23514') {
@@ -1207,6 +1258,24 @@ select.inp{appearance:none;background-image:linear-gradient(45deg,transparent 50
     for (var k2 in base) first[k2] = base[k2];
     if (S.cap.queue) first.assignee_role = role; else first.source_ref = 'emp:' + role;
     insert(first, false);
+  }
+
+  /* ---------- رفع ملف لمرفقات الطلب ---------- */
+  /* البكت task-files خاص، فبنجيب لينك موقّع من الجلسة بتاعته ونحفظه مع الصف */
+  function uploadFile(file, done) {
+    if (!client || !S.user) return done && done(new Error('محتاج تكون داخل الأول.'));
+    var nm = String(file.name || 'file');
+    var safe = nm.replace(/[^\w.\-]+/g, '_').replace(/^_+|_+$/g, '').slice(-64) || 'file';
+    var path = 'requests/' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8) + '-' + safe;
+    var st = client.storage.from('task-files');
+    st.upload(path, file, { upsert: false, contentType: file.type || 'application/octet-stream' }).then(function (r) {
+      if (r.error) return done && done(r.error);
+      st.createSignedUrl(path, 31536000).then(function (s) {
+        var u = s && s.data ? s.data.signedUrl : '';
+        if (!u) return done && done((s && s.error) || new Error('مش قادر أعمل لينك للملف.'));
+        done && done(null, { name: nm, url: u, mime: file.type || 'application/octet-stream', size: file.size || 0 });
+      }).catch(function (e) { done && done(e); });
+    }).catch(function (e) { done && done(e); });
   }
 
   /* ---------- الكتابة: مشروع جديد ---------- */
@@ -1418,7 +1487,7 @@ select.inp{appearance:none;background-image:linear-gradient(45deg,transparent 50
     PLATFORM: PLATFORM, KIND: KIND, ACTOR: ACTOR, APPR_KIND: APPR_KIND,
     ico: ico, ICONS: ICONS, teamCount: teamCount, teamPhrase: teamPhrase, taskRole: taskRole, openTasks: openTasks, pendingAppr: pendingAppr,
     render: render, RENDER: RENDER, refreshTick: refreshTick, typing: typing, renders: function () { return renderCount; }, setView: setView, toast: toast,
-    loadAll: loadAll, createTask: createTask, createProject: createProject,
+    loadAll: loadAll, createTask: createTask, createProject: createProject, uploadFile: uploadFile,
     busyNow: busyNow, pollMs: pollMs, pollNote: pollNote, inProgNote: inProgNote,
     signIn: signIn, signUp: signUp, signOut: signOut,
     setMode: setMode, paintConn: paintConn, firstLine: firstLine
@@ -1521,6 +1590,73 @@ select.inp{appearance:none;background-image:linear-gradient(45deg,transparent 50
     }).join('') + '</div>';
   }
 
+  /* ---------- مرفقات الطلب ---------- */
+  function sizeLabel(n) {
+    n = Number(n) || 0;
+    if (n >= 1048576) return nf.format(Math.round(n / 104857.6) / 10) + ' ميجا';
+    if (n >= 1024) return nf.format(Math.round(n / 1024)) + ' كيلو';
+    return nf.format(n) + ' بايت';
+  }
+
+  function attsOf(t) {
+    var a = t ? t.attachments : null;
+    if (typeof a === 'string') { try { a = JSON.parse(a); } catch (e) { a = null; } }
+    if (!Array.isArray(a)) return [];
+    return a.filter(function (f) { return f && f.url; });
+  }
+
+  /* في الصف: الصورة مصغّرة تفتح كبيرة، وأي ملف تاني اسمه وحجمه */
+  function attachBlock(t) {
+    var list = attsOf(t);
+    if (!list.length) return '';
+    return '<div class="atts">' + list.map(function (f) {
+      var nm = String(f.name || 'ملف');
+      if (/^image\//.test(String(f.mime || ''))) {
+        return '<button type="button" class="att-img" data-img="' + esc(f.url) + '" title="' + esc(nm) + '" aria-label="' + esc(nm) + '">' +
+          '<img src="' + esc(f.url) + '" alt="' + esc(nm) + '" loading="lazy"></button>';
+      }
+      return '<a class="att-file" href="' + esc(f.url) + '" target="_blank" rel="noopener">' +
+        '<span class="ico">' + C.ico('clip', 14) + '</span>' +
+        '<span class="n">' + esc(nm) + '</span><span class="s">' + sizeLabel(f.size) + '</span></a>';
+    }).join('') + '</div>';
+  }
+  C.attachBlock = attachBlock;
+  C.attsOf = attsOf;
+
+  /* في مربع الطلب: شيبس الملفات اللي اترفعت ولسه ما اتبعتتش */
+  function attachChipsHTML() {
+    var list = S.attach || [];
+    return list.map(function (f, i) {
+      var nm = String(f.name || 'ملف');
+      return '<span class="att-chip">' +
+        (/^image\//.test(String(f.mime || '')) ? '<img src="' + esc(f.url) + '" alt="">' : '') +
+        '<span class="n">' + esc(nm) + '</span><span class="s">' + sizeLabel(f.size) + '</span>' +
+        '<button type="button" data-rm-att="' + i + '" aria-label="شيل الملف" title="شيل">✕</button></span>';
+    }).join('');
+  }
+  C.paintAttach = function () {
+    var el = document.getElementById('cq-files');
+    if (!el) return;
+    var html = attachChipsHTML();
+    el.innerHTML = html;
+    el.hidden = !html;
+  };
+
+  /* ---------- التقرير التنفيذي ---------- */
+  function briefHTML() {
+    var list = S.data.briefs || [];
+    if (!list.length) return '';
+    var b = list[0];
+    var body = String(b.body || '');
+    var when = (b.created_at && C.fmtDT) ? C.fmtDT(b.created_at) : '';
+    return '<section class="brief" aria-label="التقرير التنفيذي">' +
+      '<div class="brief-h"><h2>التقرير التنفيذي</h2>' +
+        (when ? '<span class="brief-t">اتعمل ' + esc(when) + '</span>' : '') + '</div>' +
+      (C.briefPlayer ? C.briefPlayer(b) : '') +
+      (body ? '<div class="brief-b">' + esc(body) + '</div>' : '') +
+      '</section>';
+  }
+
   /* ---------- صف مهمة ---------- */
   function taskRow(t) {
     var role = C.taskRole(t);
@@ -1563,6 +1699,7 @@ select.inp{appearance:none;background-image:linear-gradient(45deg,transparent 50
           (kids.length ? '<span class="chip st-done">اتختار منه</span>' : '') +
         '</div>' +
         (t.body ? '<div class="words"><span class="k">طلبك</span>' + esc(t.body) + '</div>' : '') +
+        attachBlock(t) +
         resBlock +
         (hist.length ? '<div class="hist"><ul>' + hist.map(function (a) {
           return '<li><span class="tm">' + esc(C.fmtTime(a.happened_at)) + '</span><span class="w">' + esc(a.action) +
@@ -1654,6 +1791,7 @@ select.inp{appearance:none;background-image:linear-gradient(45deg,transparent 50
       (S.mode === 'live' ? 'بيانات حقيقية' : 'معاينة') + '</span>' + C.pollNote() +
       '<button class="btn sm" data-goto="team">طلب جديد</button>');
     out += modeBanner();
+    out += briefHTML();
     out += reportAlert();
     out += kpis();
 
@@ -1716,7 +1854,10 @@ select.inp{appearance:none;background-image:linear-gradient(45deg,transparent 50
       '<div class="card-h"><h3>طلب جديد</h3><span class="c">أي طلب إبداعي بيرجعلك ٣ اختيارات تختار منها هنا</span></div>' +
       '<div class="field"><label for="cq-text">اكتب اللي عايزه بكلامك</label>' +
         '<div class="ta-wrap"><textarea class="inp" id="cq-text" rows="3" placeholder="مثال: اكتب ٥ بوستات لمرعانا عن التوريد للمطاعم" ' + disabled + '></textarea>' +
-        '<button type="button" class="mic" id="cq-mic" hidden aria-pressed="false" aria-label="اتكلم بدل الكتابة">' + C.ico('mic', 16) + '<span class="mic-lbl">اتكلم</span></button></div></div>' +
+        '<button type="button" class="clip" id="cq-clip"' + disabled + ' aria-label="ارفق صورة أو ملف" title="ارفق صورة أو ملف">' + C.ico('clip', 17) + '</button>' +
+        '<input type="file" id="cq-file" multiple hidden>' +
+        '<button type="button" class="mic" id="cq-mic" hidden aria-pressed="false" aria-label="اتكلم بدل الكتابة">' + C.ico('mic', 16) + '<span class="mic-lbl">اتكلم</span></button></div>' +
+        '<div class="att-chips" id="cq-files"' + (attachChipsHTML() ? '' : ' hidden') + '>' + attachChipsHTML() + '</div></div>' +
       '<div class="crow">' +
         '<div class="field"><label for="cq-proj">المشروع</label><select class="inp" id="cq-proj"' + disabled + '>' + (opts || '<option value="">مفيش مشاريع</option>') + '</select></div>' +
         '<div class="field"><label for="cq-emp">مين ينفذه</label><select class="inp" id="cq-emp"' + disabled + '>' + emps + '</select></div>' +
@@ -2072,6 +2213,7 @@ select.inp{appearance:none;background-image:linear-gradient(45deg,transparent 50
         if (!words) { m.textContent = 'اكتب الطلب الأول.'; m.className = 'form-msg bad'; t.focus(); return; }
         if (!p.value) { m.textContent = 'محتاج مشروع.'; m.className = 'form-msg bad'; return; }
         send.disabled = true;
+        var files = (S.attach || []).slice();
         m.textContent = 'بسجّل الطلب…'; m.className = 'form-msg';
         C.createTask(p.value, e.value, words, function (err, row) {
           send.disabled = false;
@@ -2081,10 +2223,49 @@ select.inp{appearance:none;background-image:linear-gradient(45deg,transparent 50
           m.textContent = isMgr ? 'راح للمدير، وهو هيوزّعه على الموظفين.' : ('اتسجل في طابور ' + C.empName(e.value) + '.');
           m.className = 'form-msg good';
           C.toast(isMgr ? 'الطلب راح للمدير وهو هيوزّعه.' : ('الطلب اتسجل في طابور ' + C.esc(C.empName(e.value)) + '.'));
+          S.attach = [];
+          if (C.paintAttach) C.paintAttach();
           C.loadAll();
+        }, files);
+      });
+    }
+
+    /* زرار الورق: اختيار ملف أو صورة، رفع، وشيبس تحت المربع */
+    var clip = document.getElementById('cq-clip');
+    var fin = document.getElementById('cq-file');
+    if (clip && fin) {
+      clip.addEventListener('click', function () { if (!clip.disabled) fin.click(); });
+      fin.addEventListener('change', function () {
+        var picked = fin.files ? Array.prototype.slice.call(fin.files) : [];
+        fin.value = '';
+        if (!picked.length) return;
+        var m2 = document.getElementById('cq-msg');
+        S.attach = S.attach || [];
+        var left = picked.length, failed = 0;
+        clip.disabled = true; clip.classList.add('busy');
+        if (m2) { m2.textContent = 'برفع ' + picked.length + ' ملف…'; m2.className = 'form-msg'; }
+        picked.forEach(function (f) {
+          C.uploadFile(f, function (err, att) {
+            left--;
+            if (err) failed++; else S.attach.push(att);
+            if (C.paintAttach) C.paintAttach();
+            if (!left) {
+              clip.disabled = false; clip.classList.remove('busy');
+              if (!m2) return;
+              if (failed) { m2.textContent = 'فيه ملف ما اترفعش. جرّب تاني.'; m2.className = 'form-msg bad'; }
+              else { m2.textContent = 'اترفق ' + S.attach.length + ' ملف. ابعته مع الطلب.'; m2.className = 'form-msg good'; }
+            }
+          });
         });
       });
     }
+    document.addEventListener('click', function (e) {
+      var rm = e.target && e.target.closest ? e.target.closest('[data-rm-att]') : null;
+      if (!rm) return;
+      e.preventDefault();
+      var i = parseInt(rm.getAttribute('data-rm-att'), 10);
+      if (S.attach && S.attach[i]) { S.attach.splice(i, 1); if (C.paintAttach) C.paintAttach(); }
+    });
 
     document.querySelectorAll('[data-qa]').forEach(function (b) {
       b.addEventListener('click', function () {
@@ -2348,6 +2529,10 @@ select.inp{appearance:none;background-image:linear-gradient(45deg,transparent 50
 
     if (t.body) {
       h += '<div class="sheet-sec"><div class="sheet-k">طلبك</div><div class="rich">' + richHTML(t.body) + '</div></div>';
+    }
+    if (C.attachBlock) {
+      var atts = C.attachBlock(t);
+      if (atts) h += '<div class="sheet-sec"><div class="sheet-k">المرفقات</div>' + atts + '</div>';
     }
 
     if (res) {
@@ -2782,19 +2967,29 @@ select.inp{appearance:none;background-image:linear-gradient(45deg,transparent 50
   function markSeen(id) { LS.set('cr:seen:' + id, Date.now()); dropMarks(id); }
 
   /* المشغّل نفسه: زرار، خط تقدم، والمدة */
-  function audioPlayer(t) {
-    var url = reportAudio(t);
-    if (!url) return '';
-    var isNew = freshReport(t);
-    return '<div class="rep-audio' + (isNew ? ' new' : '') + '" data-audio-id="' + esc(t.id) + '">' +
+  function playerHTML(id, url, isNew) {
+    return '<div class="rep-audio' + (isNew ? ' new' : '') + '" data-audio-id="' + esc(id) + '">' +
       (isNew ? '<span class="rep-lbl">تقرير جديد جاهز — دوس تسمعه</span>' : '') +
-      '<button type="button" class="rep-play" data-audio="' + esc(t.id) + '" aria-label="اسمع التقرير" title="اسمع التقرير">' +
+      '<button type="button" class="rep-play" data-audio="' + esc(id) + '" aria-label="اسمع التقرير" title="اسمع التقرير">' +
         '<span class="i-play">' + C.ico('play', 13) + '</span>' +
         '<span class="i-pause">' + C.ico('pause', 13) + '</span></button>' +
       '<div class="rep-bar"><div class="rep-fill"></div></div>' +
       '<span class="rep-time">—</span>' +
       '<audio preload="metadata" src="' + esc(url) + '"></audio>' +
       '</div>';
+  }
+
+  function audioPlayer(t) {
+    var url = reportAudio(t);
+    if (!url) return '';
+    return playerHTML(t.id, url, freshReport(t));
+  }
+
+  /* التقرير التنفيذي: نفس المشغّل، على audio_url */
+  function briefPlayer(b) {
+    var url = b && b.audio_url ? String(b.audio_url) : '';
+    if (!url) return '';
+    return playerHTML('brief:' + b.id, url, false);
   }
 
   function paintOne(el) {
@@ -2843,8 +3038,6 @@ select.inp{appearance:none;background-image:linear-gradient(45deg,transparent 50
   }
 
   function playReport(id) {
-    var t = findTask(id);
-    if (!reportAudio(t)) return;
     var el = document.querySelector('[data-audio-id="' + id + '"]');
     if (!el) return;
     var a = el.querySelector('audio');
@@ -2881,6 +3074,8 @@ select.inp{appearance:none;background-image:linear-gradient(45deg,transparent 50
   C.startListening = startListening;
   C.stopListening = stopListening;
   C.audioPlayer = audioPlayer;
+  C.briefPlayer = briefPlayer;
+  C.playerHTML = playerHTML;
   C.freshReport = freshReport;
   C.readyReports = readyReports;
   C.markSeen = markSeen;
