@@ -593,26 +593,28 @@ select.inp{appearance:none;background-image:linear-gradient(45deg,transparent 50
 .comp-hint{display:flex;align-items:center;gap:6px;margin-top:10px;font-size:11px;color:var(--ink3);line-height:1.6}
 .comp-hint svg{flex:none;opacity:.8}
 
-/* ---------- تقرير جديد جاهز يتسمع ---------- */
-.rep-new{display:flex;align-items:center;gap:8px;width:100%;margin:0 0 8px;padding:9px 11px;border-radius:10px;
-  background:rgba(77,155,255,.10);border:1px solid rgba(77,155,255,.34);color:#cfe4ff;
-  font:inherit;font-size:12.5px;font-weight:600;line-height:1.45;cursor:pointer;text-align:right}
-.rep-new:hover{background:rgba(77,155,255,.17);border-color:rgba(77,155,255,.5)}
-.rep-new:active{background:rgba(77,155,255,.24)}
-.rep-new .ico{flex:0 0 auto;color:var(--accent)}
-.rep-new span{flex:1 1 auto}
+/* ---------- مشغّل التقرير الصوتي ---------- */
+.rep-audio{display:flex;align-items:center;gap:9px;flex-wrap:wrap;margin:0 0 8px;padding:8px 10px;border-radius:10px;
+  background:rgba(77,155,255,.07);border:1px solid rgba(77,155,255,.22)}
+.rep-audio.new{background:rgba(77,155,255,.13);border-color:rgba(77,155,255,.42)}
+.rep-audio .rep-lbl{flex:1 1 100%;font-size:11.5px;font-weight:600;color:#cfe4ff;letter-spacing:.2px;line-height:1.4}
+.rep-audio .rep-play{width:32px;height:32px;flex:0 0 auto;border-radius:50%;cursor:pointer;
+  border:1px solid rgba(77,155,255,.45);background:rgba(77,155,255,.18);color:#dbeaff;display:grid;place-items:center;padding:0}
+.rep-audio .rep-play:hover{background:rgba(77,155,255,.3)}
+.rep-audio .i-pause{display:none}
+.rep-audio.playing .i-pause{display:inline-flex}
+.rep-audio.playing .i-play{display:none}
+.rep-audio .rep-bar{flex:1 1 120px;height:5px;min-width:70px;border-radius:999px;background:rgba(255,255,255,.10);overflow:hidden}
+.rep-audio .rep-fill{height:100%;width:0;background:var(--accent);border-radius:999px;transition:width .15s linear}
+.rep-audio .rep-time{flex:0 0 auto;font-size:11px;color:#a9c3e4;letter-spacing:.3px;font-variant-numeric:tabular-nums}
+.rep-audio audio{display:none}
+.rep-alert .rep-audio{flex:1 1 260px;margin:0;background:transparent;border:0;padding:0}
+.rep-alert .rep-audio .rep-lbl{color:#dbeaff}
 @media (max-width:1023px){
-  .rep-new{font-size:13px;padding:11px 12px;margin-bottom:9px}
-}
-
-/* ---------- الديسكتوب: الصف بعرض المحتوى كله، والأزرار في سطر ---------- */
-@media (min-width:1024px){
-  .main{max-width:1240px;margin-inline:auto;width:100%}
-  .task{grid-template-columns:auto minmax(0,1fr);grid-template-areas:"av body" ". acts"}
-  .task .av{grid-area:av}
-  .task .body{grid-area:body}
-  .task .words,.task .res{width:100%;max-width:100%}
-  .task .acts{grid-area:acts;flex-direction:row;justify-content:flex-start;align-items:center;flex-wrap:wrap;gap:8px;margin-top:2px}
+  .rep-audio{padding:9px 11px;gap:10px}
+  .rep-audio .rep-play{width:38px;height:38px}
+  .rep-audio .rep-time{font-size:11.5px}
+  .rep-alert .rep-audio{flex:1 1 100%}
 }
 
 /* ---------- صور جوه النتيجة ---------- */
@@ -930,6 +932,8 @@ select.inp{appearance:none;background-image:linear-gradient(45deg,transparent 50
     stop: '<rect x="7" y="7" width="10" height="10" rx="2.2" fill="currentColor" stroke="none"/>',
     spk: '<path d="M4.2 9.4h3.1L11.8 5v14l-4.5-4.4H4.2z"/><path d="M15.2 8.7a4.3 4.3 0 0 1 0 6.6"/><path d="M17.8 6.2a7.6 7.6 0 0 1 0 11.6"/>',
     plus: '<path d="M12 5v14M5 12h14"/>',
+    play: '<path d="M8 5.2v13.6L19.2 12z" fill="currentColor" stroke="none"/>',
+    pause: '<rect x="8" y="5" width="3.4" height="14" rx="1" fill="currentColor" stroke="none"/><rect x="13.2" y="5" width="3.4" height="14" rx="1" fill="currentColor" stroke="none"/>',
     check: '<path d="M4.5 12.5l5 5L20 7"/>'
   };
   function ico(name, size) {
@@ -1528,24 +1532,21 @@ select.inp{appearance:none;background-image:linear-gradient(45deg,transparent 50
     var needsPick = (t.state === 'waiting' && parsed.opts.length >= 2);
     var canCancel = (t.state === 'open' || t.state === 'in_progress' || t.state === 'waiting') && S.user;
 
-    var fresh = (C.freshReport && C.freshReport(t));
-    var freshBar = fresh
-      ? '<button type="button" class="rep-new" data-speak="' + esc(t.id) + '" data-fresh="' + esc(t.id) + '">' +
-        C.ico('spk', 14) + '<span>تقرير جديد جاهز — دوس تسمعه</span></button>'
-      : '';
+    /* مشغّل التقرير الصوتي: يظهر بس لو الصف عنده ملف صوتي */
+    var player = (C.audioPlayer ? C.audioPlayer(t) : '');
     var resBlock = '';
     var hasI = res ? (C.hasImg && C.hasImg(res)) : false;
     if (res) {
       var optImg = parsed.opts.some(function (o) { return C.hasImg && C.hasImg(o.head); });
       if (parsed.opts.length >= 2) {
         resBlock = '<div class="res' + (needsPick ? ' needs-pick' : '') + (optImg ? ' has-img' : '') + '" data-open="' + esc(t.id) + '" role="button" tabindex="0">' +
-          freshBar + '<span class="k">النتيجة · ' + parsed.opts.length + ' اختيارات' + (needsPick ? ' · مستنية اختيارك' : '') + spkBtn(t) + '</span>' +
+          player + '<span class="k">النتيجة · ' + parsed.opts.length + ' اختيارات' + (needsPick ? ' · مستنية اختيارك' : '') + '</span>' +
           (parsed.intro ? '<div class="rich clamp">' + C.richHTML(parsed.intro) + '</div>' : '') +
           '<div class="rich" style="margin-top:5px">' + optList(parsed.opts) + '</div>' +
           '<span class="res-more">دوس تقرا النتيجة كاملة</span>' +
         '</div>';
       } else {
-        resBlock = '<div class="res' + (hasI ? ' has-img' : '') + '" data-open="' + esc(t.id) + '" role="button" tabindex="0">' + freshBar + '<span class="k">النتيجة' + spkBtn(t) + '</span>' +
+        resBlock = '<div class="res' + (hasI ? ' has-img' : '') + '" data-open="' + esc(t.id) + '" role="button" tabindex="0">' + player + '<span class="k">النتيجة</span>' +
           '<div class="rich' + (hasI ? '' : ' clamp') + '">' + C.richHTML(res) + '</div>' +
           '<span class="res-more">دوس تقرا النتيجة كاملة</span></div>';
       }
@@ -1594,10 +1595,6 @@ select.inp{appearance:none;background-image:linear-gradient(45deg,transparent 50
     return out.join('');
   }
 
-  function spkBtn(t) {
-    return '<button type="button" class="spk" data-speak="' + esc(t.id) + '" aria-pressed="false" aria-label="اسمع التقرير" title="اسمع التقرير">' +
-      C.ico('spk', 13) + '</button>';
-  }
 
   /* ---------- التقارير الصوتية الجاهزة ---------- */
   function repPhrase(n) {
@@ -1613,20 +1610,37 @@ select.inp{appearance:none;background-image:linear-gradient(45deg,transparent 50
     return '<div class="rep-alert" id="rep-alert">' +
       '<span class="ico">' + C.ico('spk', 16) + '</span>' +
       '<span class="grow rep-txt">فيه <b>' + esc(repPhrase(ready.length)) + '</b> — اسمع ملخص اللي خلص.</span>' +
-      '<button class="btn sm primary" data-speak="' + esc(ready[0].id) + '">اسمع أحدث واحد</button>' +
+      (C.audioPlayer ? C.audioPlayer(ready[0]) : '') +
       '<button class="btn sm" data-goto="tasks" data-filter="all">شوف المهام</button>' +
       '</div>';
   }
 
+  /* الشريط بيحدّث العدّاد، ويعيد نفسه بعد ما التقرير يخلص مش وهو شغال */
   C.refreshReportAlert = function () {
     var el = document.getElementById('rep-alert');
     if (!el) return;
     var ready = (C.readyReports ? C.readyReports() : []);
-    if (!ready.length) { if (el.parentNode) el.parentNode.removeChild(el); return; }
+    var au = el.querySelector('audio');
+    var playing = au && !au.paused && !au.ended;
     var t = el.querySelector('.rep-txt');
-    if (t) t.innerHTML = 'فيه <b>' + esc(repPhrase(ready.length)) + '</b> — اسمع ملخص اللي خلص.';
-    var b = el.querySelector('[data-speak]');
-    if (b) b.setAttribute('data-speak', ready[0].id);
+    if (t) {
+      t.innerHTML = ready.length
+        ? 'فيه <b>' + esc(repPhrase(ready.length)) + '</b> — اسمع ملخص اللي خلص.'
+        : 'التقرير اللي كان جاهز اتسمع.';
+    }
+    if (!ready.length && !playing && el.parentNode) el.parentNode.removeChild(el);
+  };
+
+  C.rebuildReportAlert = function () {
+    var el = document.getElementById('rep-alert');
+    if (!el) return;
+    var html = reportAlert();
+    if (!html) { if (el.parentNode) el.parentNode.removeChild(el); return; }
+    var tmp = document.createElement('div');
+    tmp.innerHTML = html;
+    el.parentNode.replaceChild(tmp.firstChild, el);
+    if (C.wireAudio) C.wireAudio();
+    if (C.paintAudio) C.paintAudio();
   };
 
   /* ---------- لوحة القيادة ---------- */
@@ -2337,8 +2351,8 @@ select.inp{appearance:none;background-image:linear-gradient(45deg,transparent 50
     }
 
     if (res) {
-      h += '<div class="sheet-sec"><div class="sheet-k">النتيجة' +
-        '<button type="button" class="spk" data-speak="' + esc(t.id) + '" aria-pressed="false" aria-label="اسمع التقرير" title="اسمع التقرير">' + C.ico('spk', 13) + '</button></div>';
+      h += '<div class="sheet-sec"><div class="sheet-k">النتيجة</div>';
+      if (C.audioPlayer) h += C.audioPlayer(t);
       if (parsed.opts.length >= 2) {
         if (parsed.intro) h += '<div class="rich">' + richHTML(parsed.intro) + '</div>';
         h += '<div class="opts">' + parsed.opts.map(function (o, i) {
@@ -2384,6 +2398,8 @@ select.inp{appearance:none;background-image:linear-gradient(45deg,transparent 50
       '<button class="btn sm" data-sheet-close="1">اقفل</button></div>';
 
     document.getElementById('sheet-body').innerHTML = h;
+    if (C.wireAudio) { try { C.wireAudio(); } catch (e) {} }
+    if (C.paintAudio) { try { C.paintAudio(); } catch (e) {} }
     sheet.classList.add('open');
     document.body.style.overflow = 'hidden';
     if (C.markSeen) { try { C.markSeen(t.id); } catch (e) {} }
@@ -2595,19 +2611,19 @@ select.inp{appearance:none;background-image:linear-gradient(45deg,transparent 50
 </script>
 <script>
 /* ============================================================
-   غرفة التحكم — الصوت: اتكلم بدل ما تكتب، واسمع النتيجة
-   كله من المتصفح: مفيش مفتاح، مفيش خدمة مدفوعة، مفيش سيرفر.
+   غرفة التحكم — الصوت: اتكلم بدل ما تكتب، واسمع تقرير mp3 جاهز
+   التقرير ملف صوتي متسجل (report_audio)، مش صوت الجهاز.
    ============================================================ */
 (function () {
   'use strict';
   var C = window.CR, S = C.S;
+  var esc = C.esc;
 
-  var V = { listening: false, rec: null, base: '', finalText: '', interim: '', warned: false, speakId: null };
+  var V = { listening: false, rec: null, base: '', finalText: '', interim: '' };
   window.__CR_VOICE = V;
 
   var SR = window.SpeechRecognition || window.webkitSpeechRecognition || null;
 
-  /* ---------- ٠) آخر مرة فتح الصفحة: عشان نعرف التقرير اللي لسه جديد ---------- */
   var LS = {
     get: function (k) { try { return window.localStorage.getItem(k); } catch (e) { return null; } },
     set: function (k, v) { try { window.localStorage.setItem(k, String(v)); } catch (e) {} }
@@ -2701,51 +2717,10 @@ select.inp{appearance:none;background-image:linear-gradient(45deg,transparent 50
     paintMic();
   }
 
-  /* ---------- ٢) اسمع النتيجة ---------- */
-  function arVoice() {
-    var vs = (window.speechSynthesis && speechSynthesis.getVoices()) || [];
-    var eg = null, any = null;
-    for (var i = 0; i < vs.length; i++) {
-      var l = String(vs[i].lang || '').toLowerCase().replace('_', '-');
-      if (l.indexOf('ar') !== 0) continue;
-      if (!any) any = vs[i];
-      if (!eg && l.indexOf('ar-eg') === 0) eg = vs[i];
-    }
-    return eg || any;
-  }
+  /* ---------- ٢) التقرير الصوتي: ملف mp3 من report_audio ---------- */
+  var A = { id: null, el: null };          /* التقرير الشغال دلوقتي */
 
-  function withVoices(cb) {
-    if (!window.speechSynthesis) return cb(null);
-    var vs = speechSynthesis.getVoices();
-    if (vs && vs.length) return cb(arVoice());
-    var done = false;
-    var t = setTimeout(function () { if (!done) { done = true; cb(arVoice()); } }, 900);
-    try {
-      speechSynthesis.addEventListener('voiceschanged', function once() {
-        speechSynthesis.removeEventListener('voiceschanged', once);
-        if (done) return;
-        done = true; clearTimeout(t); cb(arVoice());
-      });
-    } catch (e) {
-      if (!done) { done = true; clearTimeout(t); cb(arVoice()); }
-    }
-  }
-
-  function paintSpk() {
-    var btns = document.querySelectorAll('[data-speak]');
-    for (var i = 0; i < btns.length; i++) {
-      var on = V.speakId && btns[i].getAttribute('data-speak') === V.speakId;
-      btns[i].classList.toggle('on', !!on);
-      btns[i].setAttribute('aria-pressed', on ? 'true' : 'false');
-      btns[i].title = on ? 'اقفل التقرير' : 'اسمع التقرير';
-    }
-  }
-
-  function stopSpeak() {
-    if (window.speechSynthesis) { try { speechSynthesis.cancel(); } catch (e) {} }
-    V.speakId = null;
-    paintSpk();
-  }
+  function reportAudio(t) { return t && t.report_audio ? String(t.report_audio) : ''; }
 
   function findTask(id) {
     var list = S.data.tasks || [];
@@ -2753,131 +2728,14 @@ select.inp{appearance:none;background-image:linear-gradient(45deg,transparent 50
     return null;
   }
 
-  /* نص نضيف للكلام: من غير نجوم ولا كود ولا لينكات */
-  function clean(s) {
-    return String(s || '')
-      .replace(/```[\s\S]*?```/g, ' ')
-      .replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')
-      .replace(/https?:\/\/\S+/g, ' ')
-      .replace(/[*_#`>]/g, ' ')
-      .replace(/^\s*[-•]\s+/gm, ' ')
-      .replace(/\s+/g, ' ')
-      .trim();
+  function fmtSec(s) {
+    if (!isFinite(s) || s < 0) return '—';
+    s = Math.round(s);
+    var m = Math.floor(s / 60), r = s % 60;
+    return m + ':' + (r < 10 ? '0' : '') + r;
   }
 
-  /* أقصر نسخة تقول المعنى: بتقطع عند آخر جملة كاملة لو ينفع */
-  function brief(s, maxWords) {
-    var t = clean(s);
-    if (!t) return '';
-    var w = t.split(' ');
-    if (w.length <= maxWords) return t.replace(/[.،,;:]+$/, '');
-    var head = w.slice(0, maxWords).join(' ');
-    var m = head.match(/^([\s\S]*[.؟!])\s/);
-    if (m && m[1].split(' ').length >= Math.max(6, Math.round(maxWords * 0.45))) {
-      return m[1].replace(/[.؟!]$/, '');
-    }
-    return head.replace(/[.،,;:]+$/, '');
-  }
-
-  var NUMW = ['', 'واحد', 'اتنين', 'تلاتة', 'أربعة', 'خمسة', 'ستة', 'سبعة', 'تمانية'];
-  function numWord(n) { return NUMW[n] || String(n); }
-
-  function lastAgentNote(t) {
-    var rows = (S.data.activity || []).filter(function (a) {
-      return a.task_id === t.id && String(a.actor_kind || '') === 'agent';
-    });
-    for (var i = 0; i < rows.length; i++) {
-      var d = clean(rows[i].detail || '');
-      if (d) return d;
-    }
-    return '';
-  }
-
-  /* ملاحظة الموظف اللي بتطلب حاجة منه */
-  function lastAgentAsk(t) {
-    var rows = (S.data.activity || []).filter(function (a) {
-      return a.task_id === t.id && String(a.actor_kind || '') === 'agent';
-    });
-    for (var i = 0; i < rows.length; i++) {
-      var act = String(rows[i].action || '');
-      if (/مستني|منك|موافقت|قرار|اختار/.test(act)) return clean(rows[i].detail || act);
-    }
-    return '';
-  }
-
-  /* نشيل المقدمة الزيادة من الملاحظة، ونقفل الجملة بعلامة واحدة */
-  function tidy(s) {
-    var t = clean(s).replace(/^(?:محتاج(?:ة)?|عايز(?:ة)?)\s*(?:قرار|موافقتك|موافقة|حاجة)?\s*[:：]\s*/, '');
-    return t.replace(/[.،,;:]+$/, '');
-  }
-  function sent(s) {
-    var t = tidy(s);
-    if (!t) return '';
-    return /[.؟!]$/.test(t) ? t : t + '.';
-  }
-
-  /* ---------- ٢) التقرير اللي بيتسمع: طلبه، اللي اتعمل، اللي لسه مفتوح، الخطوة الجاية ---------- */
-  function reportScript(t) {
-    if (!t) return '';
-    var res = (C.taskResult ? C.taskResult(t) : '') || '';
-    var parsed = res ? (C.parseResult ? C.parseResult(res) : { opts: [] }) : { opts: [] };
-    var opts = parsed.opts || [];
-    var st = String(t.state || 'open');
-    var needsPick = (st === 'waiting' && opts.length >= 2);
-    var out = [];
-
-    var ask = brief(t.title, 14) || brief(t.body, 14);
-    out.push(ask ? 'طلبك كان: ' + ask + '.' : 'طلب من غير عنوان واضح.');
-
-    var ask2 = lastAgentAsk(t);
-    if (st === 'done') {
-      var got = sent(brief(res, 26));
-      out.push(got ? 'الشغل خلص. ' + got : 'الشغل خلص.');
-    } else if (st === 'waiting') {
-      out.push(needsPick ? 'الشغل جاهز وفيه اختيارات مستنياك.' : 'الشغل جاهز ومستني حاجة منك.');
-    } else if (st === 'in_progress') {
-      var note = ask2 ? '' : sent(brief(lastAgentNote(t), 18));
-      if (ask2) out.push('الشغل لسه ماشي، بس واقف على حاجة منك.');
-      else out.push(note ? 'الشغل لسه ماشي. ' + note : 'الشغل لسه ماشي.');
-    } else if (st === 'blocked') {
-      out.push('الشغل واقف.');
-    } else if (st === 'canceled') {
-      out.push('الطلب ده اتلغى.');
-    } else {
-      out.push('الطلب لسه ما بدأش.');
-    }
-
-    if (needsPick) {
-      var names = opts.slice(0, 3).map(function (o, i) { return brief(o.head || ('الخيار ' + (i + 1)), 6); });
-      out.push('مستني اختيارك من ' + numWord(opts.length) + ': ' + names.join('، ') + '.');
-    } else if (st === 'done') {
-      out.push('مفيش حاجة واقفة عليك.');
-    } else if (st === 'blocked') {
-      var why = sent(brief(lastAgentNote(t), 16));
-      out.push(why ? 'فيه قرار واقف: ' + why : 'فيه قرار واقف ومحتاجك.');
-    } else if (st === 'waiting') {
-      out.push('فيه حاجة مستنياك جوه المهمة.');
-    } else if (ask2) {
-      out.push('فيه حاجة مستنياك: ' + sent(brief(ask2, 16)));
-    } else if (st === 'canceled') {
-      out.push('مفيش حاجة واقفة عليك.');
-    } else {
-      out.push('مفيش قرار مطلوب منك دلوقتي.');
-    }
-
-    if (needsPick) out.push('الخطوة الجاية: افتح المهمة واختار واحد، وأنا أكمّل عليه.');
-    else if (st === 'done') out.push('الخطوة الجاية: مفيش، والنتيجة كاملة على الشاشة.');
-    else if (st === 'blocked') out.push('الخطوة الجاية: افتح المهمة، وقرارك هو اللي هيحرّكها.');
-    else if (st === 'in_progress' && ask2) out.push('الخطوة الجاية: افتح المهمة وشوف اللي محتاج منك.');
-    else if (st === 'in_progress') out.push('الخطوة الجاية: مفيش، وأنا هبلغك أول ما يخلص.');
-    else if (st === 'waiting') out.push('الخطوة الجاية: افتح المهمة وشوف اللي مستني منك.');
-    else if (st === 'canceled') out.push('الخطوة الجاية: مفيش.');
-    else out.push('الخطوة الجاية: هبدأ فيه وأبلغك.');
-
-    return out.join(' ');
-  }
-
-  /* وقت ما النتيجة وصلت: عشان نعرف جديد ولا قديم */
+  /* وقت ما النتيجة وصلت */
   function resultTime(t) {
     var iso = t.result_at || t.completed_at || '';
     if (iso) { var v = new Date(iso).getTime(); if (v) return v; }
@@ -2888,72 +2746,117 @@ select.inp{appearance:none;background-image:linear-gradient(45deg,transparent 50
     return 0;
   }
 
-  /* اتسمع أو اتفتح بعد ما النتيجة وصلت؟ */
   function heardTime(id) {
     var h = parseInt(LS.get('cr:heard:' + id) || '0', 10) || 0;
     var v = parseInt(LS.get('cr:seen:' + id) || '0', 10) || 0;
     return Math.max(h, v);
   }
 
-  /* تقرير جاهز = النتيجة موجودة، ولسه ما اتسمعتش ولا اتفتحت، ومن آخر أسبوع */
+  /* جديد = عنده ملف صوتي، ولسه ما اتسمعش ولا اتفتح، ومن آخر أسبوع */
   function freshReport(t) {
     if (!t) return false;
-    if (!(C.taskResult && C.taskResult(t))) return false;
+    if (!reportAudio(t)) return false;
     var rt = resultTime(t);
     if (!rt) return false;
     if (Date.now() - rt > WEEK) return false;
     return rt > heardTime(t.id);
   }
 
-  function dropBars(id) {
-    var bars = document.querySelectorAll('[data-fresh="' + id + '"]');
-    for (var i = 0; i < bars.length; i++) bars[i].parentNode.removeChild(bars[i]);
-    if (C.refreshReportAlert) { try { C.refreshReportAlert(); } catch (e) {} }
-  }
-
-  function markHeard(id) { LS.set('cr:heard:' + id, Date.now()); dropBars(id); }
-  function markSeen(id) { LS.set('cr:seen:' + id, Date.now()); dropBars(id); }
-
-  /* كل التقارير اللي لسه جاهزة، الأحدث الأول */
   function readyReports() {
     var list = (S.data.tasks || []).filter(freshReport);
     list.sort(function (a, b) { return resultTime(b) - resultTime(a); });
     return list;
   }
 
-  function speakTask(id) {
-    if (!window.speechSynthesis) { C.toast('المتصفح ده مش بيدعم القراءة بالصوت.', 'bad'); return; }
-    if (V.speakId === id && speechSynthesis.speaking) { stopSpeak(); return; }
-    var t = findTask(id);
-    var text = reportScript(t);
-    if (!text) { C.toast('مفيش تقرير يتسمع هنا لسه.', 'bad'); return; }
-    stopSpeak();
-    withVoices(function (voice) {
-      if (!voice) {
-        if (!V.warned) {
-          V.warned = true;
-          C.toast('مفيش صوت عربي على الجهاز ده، فمش هقرا العربي بصوت غلط. تقدر تقراها بنفسك.', 'note');
-        }
-        return;
-      }
-      var u = new SpeechSynthesisUtterance(text);
-      u.lang = voice.lang || 'ar-EG';
-      try { u.voice = voice; } catch (e) { /* الصوت مش متاح كـ object: نكمل باللغة */ }
-      u.rate = 0.95;
-      u.pitch = 1;
-      u.onend = function () { if (V.speakId === id) { V.speakId = null; paintSpk(); } };
-      u.onerror = function () { if (V.speakId === id) { V.speakId = null; paintSpk(); } };
-      V.speakId = id;
-      paintSpk();
-      try {
-        speechSynthesis.speak(u);
-        markHeard(id);
-      } catch (e) { V.speakId = null; paintSpk(); }
+  function dropMarks(id) {
+    var els = document.querySelectorAll('[data-audio-id="' + id + '"]');
+    for (var i = 0; i < els.length; i++) {
+      els[i].classList.remove('new');
+      var l = els[i].querySelector('.rep-lbl');
+      if (l) l.parentNode.removeChild(l);
+    }
+    if (C.refreshReportAlert) { try { C.refreshReportAlert(); } catch (e) {} }
+  }
+
+  function markHeard(id) { LS.set('cr:heard:' + id, Date.now()); dropMarks(id); }
+  function markSeen(id) { LS.set('cr:seen:' + id, Date.now()); dropMarks(id); }
+
+  /* المشغّل نفسه: زرار، خط تقدم، والمدة */
+  function audioPlayer(t) {
+    var url = reportAudio(t);
+    if (!url) return '';
+    var isNew = freshReport(t);
+    return '<div class="rep-audio' + (isNew ? ' new' : '') + '" data-audio-id="' + esc(t.id) + '">' +
+      (isNew ? '<span class="rep-lbl">تقرير جديد جاهز — دوس تسمعه</span>' : '') +
+      '<button type="button" class="rep-play" data-audio="' + esc(t.id) + '" aria-label="اسمع التقرير" title="اسمع التقرير">' +
+        '<span class="i-play">' + C.ico('play', 13) + '</span>' +
+        '<span class="i-pause">' + C.ico('pause', 13) + '</span></button>' +
+      '<div class="rep-bar"><div class="rep-fill"></div></div>' +
+      '<span class="rep-time">—</span>' +
+      '<audio preload="metadata" src="' + esc(url) + '"></audio>' +
+      '</div>';
+  }
+
+  function paintOne(el) {
+    var a = el.querySelector('audio');
+    var fill = el.querySelector('.rep-fill');
+    var time = el.querySelector('.rep-time');
+    if (!a) return;
+    var dur = isFinite(a.duration) ? a.duration : 0;
+    var playing = !a.paused && !a.ended;
+    el.classList.toggle('playing', playing);
+    if (fill) fill.style.width = (dur ? Math.min(100, (a.currentTime / dur) * 100) : 0) + '%';
+    if (time) time.textContent = dur ? (playing || a.currentTime > 0 ? fmtSec(a.currentTime) + ' / ' + fmtSec(dur) : fmtSec(dur)) : '—';
+  }
+
+  function paintAudio() {
+    var els = document.querySelectorAll('[data-audio-id]');
+    for (var i = 0; i < els.length; i++) paintOne(els[i]);
+  }
+
+  function wireOne(el, a) {
+    a.__wired = 1;
+    a.addEventListener('loadedmetadata', function () { paintAudio(); });
+    a.addEventListener('timeupdate', function () { paintAudio(); });
+    a.addEventListener('play', function () {
+      var id = el.getAttribute('data-audio-id');
+      A.id = id; A.el = a;
+      var others = document.querySelectorAll('[data-audio-id] audio');
+      for (var k = 0; k < others.length; k++) if (others[k] !== a) { try { others[k].pause(); } catch (e) {} }
+      markHeard(id);
+      paintAudio();
     });
+    a.addEventListener('pause', function () { paintAudio(); });
+    a.addEventListener('ended', function () {
+      paintAudio();
+      if (C.rebuildReportAlert) { try { C.rebuildReportAlert(); } catch (e) {} }
+    });
+    a.addEventListener('error', function () { C.toast('ملف التقرير مش راضي يشتغل.', 'bad'); });
+  }
+
+  function wireAudio() {
+    var els = document.querySelectorAll('[data-audio-id]');
+    for (var i = 0; i < els.length; i++) {
+      var el = els[i], a = el.querySelector('audio');
+      if (a && !a.__wired) wireOne(el, a);
+    }
+  }
+
+  function playReport(id) {
+    var t = findTask(id);
+    if (!reportAudio(t)) return;
+    var el = document.querySelector('[data-audio-id="' + id + '"]');
+    if (!el) return;
+    var a = el.querySelector('audio');
+    if (!a) return;
+    if (!a.paused) { a.pause(); return; }
+    var others = document.querySelectorAll('[data-audio-id] audio');
+    for (var k = 0; k < others.length; k++) if (others[k] !== a) { try { others[k].pause(); } catch (e) {} }
+    var pr = a.play();
+    if (pr && pr.catch) pr.catch(function () { C.toast('مش قادر أشغل التقرير. جرّب تاني.', 'bad'); });
   }
 
   /* ---------- الأحداث ---------- */
-  /* capture: عشان الدوس على السماعة ما يفتحش ورقة التفاصيل */
   document.addEventListener('click', function (e) {
     var t = e.target;
     if (!t || !t.closest) return;
@@ -2963,30 +2866,28 @@ select.inp{appearance:none;background-image:linear-gradient(45deg,transparent 50
       if (V.listening) stopListening(); else startListening();
       return;
     }
-    var spk = t.closest('[data-speak]');
-    if (spk) {
+    var pb = t.closest('[data-audio]');
+    if (pb) {
       e.preventDefault(); e.stopPropagation();
-      speakTask(spk.getAttribute('data-speak'));
+      playReport(pb.getAttribute('data-audio'));
     }
   }, true);
 
-  /* أي رسم جديد بيعيد بناء الزراير: نرجّع حالتها */
-  window.__CR_AFTER_RENDER = function () { paintMic(); paintSpk(); };
+  /* أي رسم جديد بيعيد بناء الصفوف: نرجّع حالة المايك والمشغّل */
+  window.__CR_AFTER_RENDER = function () { paintMic(); wireAudio(); paintAudio(); };
 
-  window.addEventListener('beforeunload', function () {
-    if (V.listening) stopListening();
-    stopSpeak();
-  });
+  window.addEventListener('beforeunload', function () { if (V.listening) stopListening(); });
 
   C.startListening = startListening;
   C.stopListening = stopListening;
-  C.speakTask = speakTask;
-  C.reportScript = reportScript;
+  C.audioPlayer = audioPlayer;
   C.freshReport = freshReport;
   C.readyReports = readyReports;
   C.markSeen = markSeen;
-  C.stopSpeak = stopSpeak;
-  C.voiceSupported = { recog: !!SR, speak: !!window.speechSynthesis };
+  C.markHeard = markHeard;
+  C.wireAudio = wireAudio;
+  C.paintAudio = paintAudio;
+  C.voiceSupported = { recog: !!SR, audio: true };
 
   paintMic();
 })();
