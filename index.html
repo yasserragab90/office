@@ -644,6 +644,18 @@ select.inp{appearance:none;background-image:linear-gradient(45deg,transparent 50
   .imgview .x{width:44px;height:44px}
 }
 
+/* ---------- شريط التقارير الجاهزة ---------- */
+.rep-alert{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:14px 0 0;padding:11px 13px;border-radius:12px;
+  background:rgba(77,155,255,.10);border:1px solid rgba(77,155,255,.34);color:#d6e7ff}
+.rep-alert .ico{color:var(--accent);flex:0 0 auto;display:grid;place-items:center}
+.rep-alert .grow{flex:1 1 200px;font-size:12.5px;line-height:1.55}
+.rep-alert .grow b{color:#fff}
+.rep-alert .btn{flex:0 0 auto}
+@media (max-width:1023px){
+  .rep-alert .grow{font-size:13px}
+  .rep-alert .btn{flex:1 1 auto}
+}
+
 </style>
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png">
@@ -1371,13 +1383,27 @@ select.inp{appearance:none;background-image:linear-gradient(45deg,transparent 50
       box.innerHTML = '<div class="proj-mini" style="color:var(--ink3);cursor:default">' + msg + '</div>';
       return;
     }
+    /* المشاريع نفسها من جدول projects، وعدد المهام لكل مشروع من جدول tasks */
+    var all = S.data.tasks || [];
+    var known = {};
+    S.data.projects.forEach(function (p) { known[p.id] = 1; });
+    var hidden = {};
+    all.forEach(function (t) { if (t.project_id && !known[t.project_id]) hidden[t.project_id] = 1; });
+    var hiddenN = Object.keys(hidden).length;
+
     box.innerHTML = S.data.projects.map(function (p) {
-      var n = openTasks().filter(function (t) { return t.project_id === p.id; }).length;
-      return '<button class="proj-mini" data-goto="tasks" data-proj="' + esc(p.id) + '" data-filter="open">' +
+      var mine = all.filter(function (t) { return t.project_id === p.id; });
+      var openN = mine.filter(function (t) { return t.state === 'open' || t.state === 'in_progress' || t.state === 'waiting' || t.state === 'blocked'; }).length;
+      return '<button class="proj-mini" data-goto="tasks" data-proj="' + esc(p.id) + '" data-filter="open"' +
+        ' title="' + esc(p.name_ar + ' · ' + nf.format(openN) + ' مفتوحة من ' + nf.format(mine.length)) + '">' +
         '<span class="dot" style="background:' + esc(p.color || '#6a7686') + '"></span>' +
         '<span class="n">' + esc(p.name_ar) + '</span>' +
-        '<span class="c">' + nf.format(n) + '</span></button>';
-    }).join('');
+        '<span class="c">' + nf.format(mine.length) + '</span></button>';
+    }).join('') +
+    (hiddenN ? '<div class="proj-mini warn" style="cursor:default" title="فيه مهام مربوطة بمشروع مش ظاهر في الجدول — صلاحيات">' +
+      '<span class="dot" style="background:#d8a657"></span><span class="n">' +
+      (hiddenN === 1 ? 'مشروع مش ظاهر' : nf.format(hiddenN) + ' مشاريع مش ظاهرة') +
+      '</span><span class="c">!</span></div>' : '');
   }
 
   window.CR = {
@@ -1573,6 +1599,36 @@ select.inp{appearance:none;background-image:linear-gradient(45deg,transparent 50
       C.ico('spk', 13) + '</button>';
   }
 
+  /* ---------- التقارير الصوتية الجاهزة ---------- */
+  function repPhrase(n) {
+    if (n === 1) return 'تقرير صوتي جاهز';
+    if (n === 2) return 'تقريرين صوتيين جاهزين';
+    if (n <= 10) return nf.format(n) + ' تقارير صوتية جاهزة';
+    return nf.format(n) + ' تقرير صوتي جاهز';
+  }
+
+  function reportAlert() {
+    var ready = (C.readyReports ? C.readyReports() : []);
+    if (!ready.length) return '';
+    return '<div class="rep-alert" id="rep-alert">' +
+      '<span class="ico">' + C.ico('spk', 16) + '</span>' +
+      '<span class="grow rep-txt">فيه <b>' + esc(repPhrase(ready.length)) + '</b> — اسمع ملخص اللي خلص.</span>' +
+      '<button class="btn sm primary" data-speak="' + esc(ready[0].id) + '">اسمع أحدث واحد</button>' +
+      '<button class="btn sm" data-goto="tasks" data-filter="all">شوف المهام</button>' +
+      '</div>';
+  }
+
+  C.refreshReportAlert = function () {
+    var el = document.getElementById('rep-alert');
+    if (!el) return;
+    var ready = (C.readyReports ? C.readyReports() : []);
+    if (!ready.length) { if (el.parentNode) el.parentNode.removeChild(el); return; }
+    var t = el.querySelector('.rep-txt');
+    if (t) t.innerHTML = 'فيه <b>' + esc(repPhrase(ready.length)) + '</b> — اسمع ملخص اللي خلص.';
+    var b = el.querySelector('[data-speak]');
+    if (b) b.setAttribute('data-speak', ready[0].id);
+  };
+
   /* ---------- لوحة القيادة ---------- */
   R.dash = function () {
     if (S.mode === 'out' || (S.mode === 'err' && !S.user)) return R.auth();
@@ -1584,6 +1640,7 @@ select.inp{appearance:none;background-image:linear-gradient(45deg,transparent 50
       (S.mode === 'live' ? 'بيانات حقيقية' : 'معاينة') + '</span>' + C.pollNote() +
       '<button class="btn sm" data-goto="team">طلب جديد</button>');
     out += modeBanner();
+    out += reportAlert();
     out += kpis();
 
     out += '<section class="sec" style="margin-top:24px">' +
@@ -2329,6 +2386,7 @@ select.inp{appearance:none;background-image:linear-gradient(45deg,transparent 50
     document.getElementById('sheet-body').innerHTML = h;
     sheet.classList.add('open');
     document.body.style.overflow = 'hidden';
+    if (C.markSeen) { try { C.markSeen(t.id); } catch (e) {} }
   }
 
   /* ---------- اختيار واحد من النتيجة ---------- */
@@ -2554,8 +2612,7 @@ select.inp{appearance:none;background-image:linear-gradient(45deg,transparent 50
     get: function (k) { try { return window.localStorage.getItem(k); } catch (e) { return null; } },
     set: function (k, v) { try { window.localStorage.setItem(k, String(v)); } catch (e) {} }
   };
-  var PREV_OPEN = parseInt(LS.get('cr:lastOpen') || '0', 10) || 0;
-  LS.set('cr:lastOpen', Date.now());
+  var WEEK = 7 * 864e5;
 
   /* ---------- ١) الكلام بدل الكتابة ---------- */
   function micBtn() { return document.getElementById('cq-mic'); }
@@ -2831,20 +2888,37 @@ select.inp{appearance:none;background-image:linear-gradient(45deg,transparent 50
     return 0;
   }
 
-  /* تقرير جديد = نتيجته أحدث من آخر مرة فتح الصفحة، ولسه ما اتحكاش */
-  function freshReport(t) {
-    if (!t || !PREV_OPEN) return false;
-    if (!(C.taskResult && C.taskResult(t))) return false;
-    var rt = resultTime(t);
-    if (!rt || rt <= PREV_OPEN) return false;
-    var heard = parseInt(LS.get('cr:heard:' + t.id) || '0', 10) || 0;
-    return rt > heard;
+  /* اتسمع أو اتفتح بعد ما النتيجة وصلت؟ */
+  function heardTime(id) {
+    var h = parseInt(LS.get('cr:heard:' + id) || '0', 10) || 0;
+    var v = parseInt(LS.get('cr:seen:' + id) || '0', 10) || 0;
+    return Math.max(h, v);
   }
 
-  function markHeard(id) {
-    LS.set('cr:heard:' + id, Date.now());
+  /* تقرير جاهز = النتيجة موجودة، ولسه ما اتسمعتش ولا اتفتحت، ومن آخر أسبوع */
+  function freshReport(t) {
+    if (!t) return false;
+    if (!(C.taskResult && C.taskResult(t))) return false;
+    var rt = resultTime(t);
+    if (!rt) return false;
+    if (Date.now() - rt > WEEK) return false;
+    return rt > heardTime(t.id);
+  }
+
+  function dropBars(id) {
     var bars = document.querySelectorAll('[data-fresh="' + id + '"]');
     for (var i = 0; i < bars.length; i++) bars[i].parentNode.removeChild(bars[i]);
+    if (C.refreshReportAlert) { try { C.refreshReportAlert(); } catch (e) {} }
+  }
+
+  function markHeard(id) { LS.set('cr:heard:' + id, Date.now()); dropBars(id); }
+  function markSeen(id) { LS.set('cr:seen:' + id, Date.now()); dropBars(id); }
+
+  /* كل التقارير اللي لسه جاهزة، الأحدث الأول */
+  function readyReports() {
+    var list = (S.data.tasks || []).filter(freshReport);
+    list.sort(function (a, b) { return resultTime(b) - resultTime(a); });
+    return list;
   }
 
   function speakTask(id) {
@@ -2909,6 +2983,8 @@ select.inp{appearance:none;background-image:linear-gradient(45deg,transparent 50
   C.speakTask = speakTask;
   C.reportScript = reportScript;
   C.freshReport = freshReport;
+  C.readyReports = readyReports;
+  C.markSeen = markSeen;
   C.stopSpeak = stopSpeak;
   C.voiceSupported = { recog: !!SR, speak: !!window.speechSynthesis };
 
