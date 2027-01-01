@@ -2419,7 +2419,7 @@ select.inp{appearance:none;background-image:linear-gradient(45deg,transparent 50
         C.sendMagicLink(em, function (err) {
           magic.disabled = false;
           if (err) return setMsg('اللينك ما اتبعتش: ' + (err.message || ''), 'bad');
-          setMsg('بعتنالك لينك على ' + em + '. افتح الإيميل ودوس عليه، وهتدخل على طول.', 'good');
+          setMsg('بعتنالك لينك على ' + em + '. افتح الإيميل ودوس على اللينك وهتدخل على طول. لو مش لاقيه، بص في الـ Spam.', 'good');
         });
       });
 
@@ -2446,7 +2446,7 @@ select.inp{appearance:none;background-image:linear-gradient(45deg,transparent 50
         C.sendReset(em, function (err) {
           reset.disabled = false;
           if (err) return setMsg('اللينك ما اتبعتش: ' + (err.message || ''), 'bad');
-          setMsg('بعتنالك لينك على ' + em + '. افتحه وحدد كلمة سر جديدة.', 'good');
+          setMsg('بعتنالك لينك على ' + em + '. افتحه وحدد كلمة سر جديدة. لو مش لاقيه، بص في الـ Spam.', 'good');
         });
       });
 
