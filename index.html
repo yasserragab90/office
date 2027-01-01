@@ -1937,8 +1937,7 @@ select.inp{appearance:none;background-image:linear-gradient(45deg,transparent 50
     var feed = S.data.activity.slice(0, 8);
     var out = head('لوحة القيادة', 'شغل كل المشاريع: اللي ماشي، اللي واقف عليك، وآخر اللي حصل.',
       '<span class="pill ' + (S.mode === 'live' ? 'live' : 'sample') + '"><span class="d"></span>' +
-      (S.mode === 'live' ? 'بيانات حقيقية' : 'معاينة') + '</span>' + C.pollNote() +
-      '<button class="btn sm" data-goto="team">طلب جديد</button>');
+      (S.mode === 'live' ? 'بيانات حقيقية' : 'معاينة') + '</span>' + C.pollNote());
     out += modeBanner();
     out += '<section class="sec" style="margin-top:16px">' + composerHTML() + '</section>';
     out += briefHTML();
@@ -2632,7 +2631,7 @@ select.inp{appearance:none;background-image:linear-gradient(45deg,transparent 50
     var st = t && t.state;
     if (st === 'open') return 'هيتنفّذ في أول دورة، خلال ربع ساعة.';
     if (st === 'in_progress') return 'شغال عليه دلوقتي.';
-    if (st === 'waiting') return 'مستني ردك — افتح التفاصيل واكتب ردك.';
+    if (st === 'waiting') return (repliesOf(t.id).length ? 'ردّك وصل — الشغل هيكمل عليه.' : 'مستني ردك — افتح التفاصيل واكتب ردك.');
     if (st === 'blocked') return 'واقف على حاجة برّه الطابور.';
     if (st === 'done') return 'خلص — النتيجة جوه التفاصيل.';
     if (st === 'canceled') return 'ملغي، مفيش حاجة هتتعمل.';
