@@ -298,6 +298,18 @@ textarea.inp{resize:vertical;min-height:74px}
 .inp:focus{border-color:#33507a;outline:none;box-shadow:0 0 0 3px rgba(77,155,255,.12)}
 select.inp{appearance:none;background-image:linear-gradient(45deg,transparent 50%,#7b8798 50%),linear-gradient(135deg,#7b8798 50%,transparent 50%);
   background-position:calc(0% + 14px) 18px,calc(0% + 19px) 18px;background-size:5px 5px,5px 5px;background-repeat:no-repeat;padding-inline-start:32px}
+
+/* ---------- الخطوة الجاية + الرد على الطلب ---------- */
+.next{font-size:11.5px;color:var(--ink2);margin-top:7px;display:flex;gap:6px;align-items:baseline;line-height:1.55}
+.next .k{color:var(--ink3);font-size:10.5px;flex:none;letter-spacing:.2px}
+.next.wait{color:var(--gold)}
+.reply{margin-top:10px;display:flex;flex-direction:column;gap:8px}
+.reply textarea{min-height:62px}
+.reply .rrow{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.replies{display:flex;flex-direction:column;gap:8px;margin-bottom:10px}
+.replies .rep{background:var(--panel3);border:1px solid var(--line);border-radius:10px;padding:9px 11px}
+.replies .rep .t{font-size:12.5px;color:var(--ink);line-height:1.65;white-space:pre-wrap}
+.replies .rep .m{font-size:10.5px;color:var(--ink3);margin-top:4px}
 .btn{
   display:inline-flex;align-items:center;justify-content:center;gap:7px;
   border:1px solid var(--line);background:var(--panel2);border-radius:10px;
@@ -1834,6 +1846,7 @@ select.inp{appearance:none;background-image:linear-gradient(45deg,transparent 50
           (isChild ? '<span class="chip ghost">من اختيارك</span>' : '') +
           (kids.length ? '<span class="chip st-done">اتختار منه</span>' : '') +
         '</div>' +
+        (function () { var ns = nextStep(t); return ns ? '<div class="next' + (t.state === 'waiting' ? ' wait' : '') + '"><span class="k">الخطوة الجاية</span><span>' + esc(ns) + '</span></div>' : ''; })() +
         (t.body ? '<div class="words"><span class="k">طلبك</span>' + esc(t.body) + '</div>' : '') +
         attachBlock(t) +
         resBlock +
@@ -1927,6 +1940,7 @@ select.inp{appearance:none;background-image:linear-gradient(45deg,transparent 50
       (S.mode === 'live' ? 'بيانات حقيقية' : 'معاينة') + '</span>' + C.pollNote() +
       '<button class="btn sm" data-goto="team">طلب جديد</button>');
     out += modeBanner();
+    out += '<section class="sec" style="margin-top:16px">' + composerHTML() + '</section>';
     out += briefHTML();
     out += reportAlert();
     out += kpis();
@@ -1987,7 +2001,7 @@ select.inp{appearance:none;background-image:linear-gradient(45deg,transparent 50
     }).join('');
     var disabled = (!projs.length || !S.user) ? ' disabled' : '';
     return '<div class="composer" id="composer">' +
-      '<div class="card-h"><h3>طلب جديد</h3><span class="c">أي طلب إبداعي بيرجعلك ٣ اختيارات تختار منها هنا</span></div>' +
+      '<div class="card-h"><h3>اكتب طلبك هنا</h3><span class="c">اكتب اللي عايزه، اختار المشروع، وابعته — الشغل يبدأ لوحده</span></div>' +
       '<div class="field"><label for="cq-text">اكتب اللي عايزه بكلامك</label>' +
         '<div class="ta-wrap"><textarea class="inp" id="cq-text" rows="3" placeholder="مثال: اكتب ٥ بوستات لمرعانا عن التوريد للمطاعم" ' + disabled + '></textarea>' +
         '<button type="button" class="clip" id="cq-clip"' + disabled + ' aria-label="ارفق صورة أو ملف" title="ارفق صورة أو ملف">' + C.ico('clip', 17) + '</button>' +
@@ -2613,6 +2627,68 @@ select.inp{appearance:none;background-image:linear-gradient(45deg,transparent 50
     }
     return '';
   }
+  /* ---------- الخطوة الجاية: سطر واحد بيقول إيه اللي هيحصل بعد كده ---------- */
+  function nextStep(t) {
+    var st = t && t.state;
+    if (st === 'open') return 'هيتنفّذ في أول دورة، خلال ربع ساعة.';
+    if (st === 'in_progress') return 'شغال عليه دلوقتي.';
+    if (st === 'waiting') return 'مستني ردك — افتح التفاصيل واكتب ردك.';
+    if (st === 'blocked') return 'واقف على حاجة برّه الطابور.';
+    if (st === 'done') return 'خلص — النتيجة جوه التفاصيل.';
+    if (st === 'canceled') return 'ملغي، مفيش حاجة هتتعمل.';
+    return '';
+  }
+
+  /* ---------- ردود على الطلب ---------- */
+  function repliesOf(id) {
+    return S.data.tasks.filter(function (t) { return String(t.source_ref || '').indexOf('reply:' + id) >= 0; })
+      .sort(function (a, b) { return new Date(a.created_at) - new Date(b.created_at); });
+  }
+
+  function sendReply(taskId) {
+    var t = findTask(taskId);
+    if (!t) return;
+    var ta = document.getElementById('reply-text');
+    var msg = document.getElementById('reply-msg');
+    var txt = ta ? String(ta.value || '').trim() : '';
+    if (!txt) {
+      if (msg) { msg.textContent = 'اكتب ردك الأول.'; msg.className = 'form-msg bad'; }
+      if (ta) { try { ta.focus(); } catch (e) {} }
+      return;
+    }
+    var c = sb();
+    if (!c || !S.user) { C.toast('محتاج تكون داخل الأول.', 'bad'); return; }
+    var role = C.taskRole(t) || 'manager';
+    var row = {
+      project_id: t.project_id,
+      title: C.firstLine('رد على: ' + t.title),
+      body: txt,
+      state: 'open',
+      source: 'screen'
+    };
+    if (S.cap.queue) { row.assignee_role = role; row.source_ref = 'reply:' + t.id; }
+    else row.source_ref = 'emp:' + role + '|reply:' + t.id;
+    if (msg) { msg.textContent = 'ببعت الرد…'; msg.className = 'form-msg'; }
+    c.from('tasks').insert(row).select('id').single().then(function (r) {
+      if (r.error) {
+        if (msg) { msg.textContent = 'الرد ما اتبعتش: ' + (r.error.message || ''); msg.className = 'form-msg bad'; }
+        return;
+      }
+      var newId = r.data && r.data.id;
+      var acts = [
+        { project_id: t.project_id, task_id: t.id, actor_kind: 'user', actor_label: 'أنت', action: 'رد على الطلب', detail: C.firstLine(txt) },
+        { project_id: t.project_id, task_id: newId, actor_kind: 'user', actor_label: 'أنت', action: 'رد على: ' + C.firstLine(t.title), detail: 'الرد جاي من الطلب الأصلي' }
+      ];
+      c.from('activity').insert(acts).then(function () {
+        C.toast('الرد وصل، والشغل هيكمل عليه.');
+        closeSheet();
+        C.loadAll();
+      });
+    }).catch(function (e) {
+      if (msg) { msg.textContent = 'الرد ما اتبعتش: ' + ((e && e.message) || ''); msg.className = 'form-msg bad'; }
+    });
+  }
+
   function childrenOf(id) {
     return S.data.tasks.filter(function (t) { return String(t.source_ref || '').indexOf('pick:' + id) >= 0; });
   }
@@ -2679,6 +2755,11 @@ select.inp{appearance:none;background-image:linear-gradient(45deg,transparent 50
       '</div></div>' +
       '<button class="btn sm" data-sheet-close="1" aria-label="اقفل">✕</button></div>';
 
+    var ns = nextStep(t);
+    if (ns) {
+      h += '<div class="sheet-sec" style="padding-bottom:0"><div class="next' + (t.state === 'waiting' ? ' wait' : '') + '"><span class="k">الخطوة الجاية</span><span>' + esc(ns) + '</span></div></div>';
+    }
+
     if (t.body) {
       h += '<div class="sheet-sec"><div class="sheet-k">طلبك</div><div class="rich">' + richHTML(t.body) + '</div></div>';
     }
@@ -2711,6 +2792,20 @@ select.inp{appearance:none;background-image:linear-gradient(45deg,transparent 50
     } else {
       h += '<div class="sheet-sec"><div class="sheet-k">النتيجة</div>' + C.empty('لسه مفيش نتيجة.', 'أول ما الشغل يخلص، النتيجة تظهر هنا كاملة.') + '</div>';
     }
+
+    /* ردّك: بيتحفظ على نفس الطلب، وبيوصل للموظف اللي عمله */
+    var reps = repliesOf(t.id);
+    h += '<div class="sheet-sec"><div class="sheet-k">ردّك على الطلب</div>' +
+      (reps.length ? '<div class="replies">' + reps.map(function (r) {
+        var st2 = C.TASK_ST[r.state] || [];
+        return '<div class="rep"><div class="t">' + esc(r.body || r.title) + '</div>' +
+          '<div class="m">' + esc(C.ago(r.created_at)) + (st2[1] ? ' · ' + esc(st2[1]) : '') + '</div></div>';
+      }).join('') + '</div>' : '') +
+      '<div class="reply">' +
+        '<textarea class="inp" id="reply-text" rows="2" placeholder="اكتب ردك أو أمرك هنا — يفضل مع نفس الطلب ويوصل للموظف اللي عمله"></textarea>' +
+        '<div class="rrow"><button class="btn primary" data-reply="' + esc(t.id) + '">ابعت الرد</button>' +
+        '<span class="form-msg" id="reply-msg"></span></div>' +
+      '</div></div>';
 
     if (kids.length) {
       h += '<div class="sheet-sec"><div class="sheet-k">الاختيار اللي اتم</div>' + kids.map(function (k) {
@@ -2878,6 +2973,8 @@ select.inp{appearance:none;background-image:linear-gradient(45deg,transparent 50
       copyText(txt);
       return;
     }
+    var rp = e.target.closest && e.target.closest('[data-reply]');
+    if (rp) { rp.disabled = true; sendReply(rp.getAttribute('data-reply')); return; }
     var cx = e.target.closest && e.target.closest('[data-sheet-cancel]');
     if (cx) {
       var c2 = sb(); var id = cx.getAttribute('data-sheet-cancel');
