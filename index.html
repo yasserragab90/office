@@ -1846,7 +1846,7 @@ select.inp{appearance:none;background-image:linear-gradient(45deg,transparent 50
           (isChild ? '<span class="chip ghost">من اختيارك</span>' : '') +
           (kids.length ? '<span class="chip st-done">اتختار منه</span>' : '') +
         '</div>' +
-        (function () { var ns = nextStep(t); return ns ? '<div class="next' + (t.state === 'waiting' ? ' wait' : '') + '"><span class="k">الخطوة الجاية</span><span>' + esc(ns) + '</span></div>' : ''; })() +
+        (function () { var ns = (C.nextStep ? C.nextStep(t) : ''); return ns ? '<div class="next' + (t.state === 'waiting' ? ' wait' : '') + '"><span class="k">الخطوة الجاية</span><span>' + esc(ns) + '</span></div>' : ''; })() +
         (t.body ? '<div class="words"><span class="k">طلبك</span>' + esc(t.body) + '</div>' : '') +
         attachBlock(t) +
         resBlock +
@@ -2638,6 +2638,8 @@ select.inp{appearance:none;background-image:linear-gradient(45deg,transparent 50
     if (st === 'canceled') return 'ملغي، مفيش حاجة هتتعمل.';
     return '';
   }
+
+  C.nextStep = nextStep;
 
   /* ---------- ردود على الطلب ---------- */
   function repliesOf(id) {
