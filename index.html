@@ -299,6 +299,18 @@ textarea.inp{resize:vertical;min-height:74px}
 select.inp{appearance:none;background-image:linear-gradient(45deg,transparent 50%,#7b8798 50%),linear-gradient(135deg,#7b8798 50%,transparent 50%);
   background-position:calc(0% + 14px) 18px,calc(0% + 19px) 18px;background-size:5px 5px,5px 5px;background-repeat:no-repeat;padding-inline-start:32px}
 
+/* ---------- ردود سريعة + طي القوايم ---------- */
+.qr{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.qr button{font-size:12px;padding:7px 12px;border-radius:9px;border:1px solid var(--line);background:var(--panel3);color:var(--ink);cursor:pointer}
+.qr button:hover{border-color:var(--accent);background:var(--accent-soft)}
+.qr button.q-yes{border-color:rgba(90,190,130,.45);color:#8fe0b0}
+.qr button.q-no{border-color:rgba(220,110,110,.4);color:#f0a9a9}
+.qr button.q-pick{border-color:rgba(216,166,87,.45);color:var(--gold)}
+.fold{margin-top:10px}
+.fold>summary{cursor:pointer;font-size:12.5px;color:var(--ink2);padding:9px 11px;border:1px solid var(--line);border-radius:10px;background:var(--panel);list-style:none}
+.fold>summary::-webkit-details-marker{display:none}
+.fold[open]>summary{margin-bottom:10px}
+
 /* ---------- الخطوة الجاية + الرد على الطلب ---------- */
 .next{font-size:11.5px;color:var(--ink2);margin-top:7px;display:flex;gap:6px;align-items:baseline;line-height:1.55}
 .next .k{color:var(--ink3);font-size:10.5px;flex:none;letter-spacing:.2px}
@@ -738,6 +750,7 @@ select.inp{appearance:none;background-image:linear-gradient(45deg,transparent 50
     <nav class="nav" id="nav">
       <div class="nav-title">الشاشة</div>
       <button class="nav-item active" data-view="dash"><span class="nav-ico" data-ico="dash" data-size="16"></span> لوحة القيادة</button>
+      <button class="nav-item" data-view="mine"><span class="nav-ico" data-ico="approvals" data-size="16"></span> طلباتي <span class="nav-badge" data-badge="mine">0</span></button>
       <button class="nav-item" data-view="team"><span class="nav-ico" data-ico="team" data-size="16"></span> الفريق <span class="nav-badge" data-badge="team"></span></button>
       <button class="nav-item" data-view="tasks"><span class="nav-ico" data-ico="tasks" data-size="16"></span> المهام <span class="nav-badge" data-badge="tasks">0</span></button>
       <button class="nav-item" data-view="approvals"><span class="nav-ico" data-ico="approvals" data-size="16"></span> واقف عليك <span class="nav-badge" data-badge="approvals">0</span></button>
@@ -1079,6 +1092,7 @@ select.inp{appearance:none;background-image:linear-gradient(45deg,transparent 50
     data: { projects: [], tasks: [], activity: [], approvals: [], content: [], channels: [], metrics: [], members: [], briefs: [] },
     attach: [],
     signed: {},        /* لينكات موقّعة للمرفقات، للجلسة */
+    recovery: false,   /* جاي من لينك تعيين كلمة سر جديدة */
     briefOpen: false,  /* التقرير التنفيذي: مقفول ولا مفتوح */
     briefOpenId: null,
     view: 'dash',
@@ -1154,10 +1168,11 @@ select.inp{appearance:none;background-image:linear-gradient(45deg,transparent 50
       else if (k === 'projects') n = S.data.projects.length;
       else if (k === 'content') n = S.data.content.filter(function (c) { return c.state !== 'published' && c.state !== 'failed'; }).length;
       else if (k === 'team') n = EMPLOYEES.length;
+      else if (k === 'mine') n = S.data.tasks.filter(function (t) { return t.state === 'waiting'; }).length;
       if (k === 'team') { el.textContent = nf.format(n); el.classList.remove('hot'); return; }
       var known = (S.mode === 'live' || S.mode === 'preview');
       el.textContent = known ? nf.format(n) : '—';
-      el.classList.toggle('hot', known && k === 'approvals' && n > 0);
+      el.classList.toggle('hot', known && (k === 'approvals' || k === 'mine') && n > 0);
     });
   }
 
@@ -1369,7 +1384,7 @@ select.inp{appearance:none;background-image:linear-gradient(45deg,transparent 50
     if (hm) S.view = hm[1];
     loadSdk().then(function (sdk) {
       client = sdk.createClient(CFG.url, CFG.anon, {
-        auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false },
+        auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true },
         db: { schema: CFG.schema }
       });
       window.__CR_SB = client;
@@ -1383,13 +1398,35 @@ select.inp{appearance:none;background-image:linear-gradient(45deg,transparent 50
       setMode('out');
       render();
       client.auth.onAuthStateChange(function (evt, s2) {
-        if (s2 && s2.user) { S.user = s2.user; probeQueue().then(loadAll); }
+        if (evt === 'PASSWORD_RECOVERY') { S.recovery = true; S.user = s2 && s2.user ? s2.user : S.user; setMode('out'); render(); return; }
+        if (s2 && s2.user) { S.user = s2.user; S.recovery = false; probeQueue().then(loadAll); }
         else { S.user = null; S.data = { projects: [], tasks: [], activity: [], approvals: [], content: [], channels: [], metrics: [], members: [] }; setMode('out'); render(); }
       });
     }).catch(function (e) {
       setMode('err', String(e && e.message) === 'offline' ? 'مفيش نت' : 'المكتبة ما اتحمّلتش');
       render();
     });
+  }
+
+  function appUrl() { return location.origin + location.pathname; }
+  function sendMagicLink(email, cb) {
+    if (!client) return cb(new Error('مفيش اتصال'));
+    client.auth.signInWithOtp({ email: email, options: { emailRedirectTo: appUrl(), shouldCreateUser: false } })
+      .then(function (r) { cb(r.error || null); }).catch(cb);
+  }
+  function sendReset(email, cb) {
+    if (!client) return cb(new Error('مفيش اتصال'));
+    client.auth.resetPasswordForEmail(email, { redirectTo: appUrl() })
+      .then(function (r) { cb(r.error || null); }).catch(cb);
+  }
+  function setPassword(pw, cb) {
+    if (!client) return cb(new Error('مفيش اتصال'));
+    client.auth.updateUser({ password: pw }).then(function (r) {
+      if (r.error) return cb(r.error);
+      S.recovery = false;
+      probeQueue().then(loadAll);
+      cb(null);
+    }).catch(cb);
   }
 
   function signIn(email, pass, cb) {
@@ -1549,6 +1586,7 @@ select.inp{appearance:none;background-image:linear-gradient(45deg,transparent 50
     signPaths: signPaths, attPathOf: attPathOf, signedUrl: signedUrl, audioRef: audioRef,
     busyNow: busyNow, pollMs: pollMs, pollNote: pollNote, inProgNote: inProgNote,
     signIn: signIn, signUp: signUp, signOut: signOut,
+    sendMagicLink: sendMagicLink, sendReset: sendReset, setPassword: setPassword, appUrl: appUrl,
     setMode: setMode, paintConn: paintConn, firstLine: firstLine
   };
 
@@ -1783,9 +1821,12 @@ select.inp{appearance:none;background-image:linear-gradient(45deg,transparent 50
     var body = String(b.body || '');
     var when = (b.created_at && C.fmtDT) ? C.fmtDT(b.created_at) : '';
     var open = !!S.briefOpen && S.briefOpenId === b.id;
+    var sameDay = true;
+    try { sameDay = new Date(b.created_at).toDateString() === new Date().toDateString(); } catch (e) {}
     return '<section class="brief" aria-label="التقرير التنفيذي">' +
       '<div class="brief-h"><h2>التقرير التنفيذي</h2>' +
-        (when ? '<span class="brief-t">اتعمل ' + esc(when) + '</span>' : '') + '</div>' +
+        (when ? '<span class="brief-t">اتعمل ' + esc(when) + '</span>' : '') +
+        (sameDay ? '' : '<span class="chip" style="color:var(--gold);border-color:rgba(216,166,87,.45)">مش تقرير النهاردة</span>') + '</div>' +
       (C.briefPlayer ? C.briefPlayer(b) : '') +
       (body ? '<div class="brief-bwrap' + (open ? '' : ' cap') + '"><div class="brief-b">' + esc(body) + '</div></div>' +
         '<button type="button" class="btn sm brief-more" data-brief-toggle="1"' + (open ? '' : ' hidden') + '>' +
@@ -1856,6 +1897,11 @@ select.inp{appearance:none;background-image:linear-gradient(45deg,transparent 50
         }).join('') + '</ul></div>' : '') +
       '</div>' +
       '<div class="acts">' +
+        (t.state === 'waiting' ? '<div class="qr">' +
+          '<button class="q-yes" data-qreply="' + esc(t.id) + '|yes">تم</button>' +
+          '<button class="q-no" data-qreply="' + esc(t.id) + '|no">لأ</button>' +
+          (parsed.opts.length >= 1 ? '<button class="q-pick" data-qreply="' + esc(t.id) + '|pick">اختار الأول</button>' : '') +
+        '</div>' : '') +
         (needsPick ? '<button class="btn sm primary" data-open="' + esc(t.id) + '">اختار</button>'
                    : (res || hist.length ? '<button class="btn sm" data-open="' + esc(t.id) + '">التفاصيل</button>' : '')) +
         (canCancel ? '<button class="btn sm danger" data-cancel="' + esc(t.id) + '">إلغاء</button>' : '') +
@@ -2046,6 +2092,27 @@ select.inp{appearance:none;background-image:linear-gradient(45deg,transparent 50
     return out;
   };
 
+  /* ---------- طلباتي: المستني في الأول والباقي مطوي ---------- */
+  R.mine = function () {
+    if (S.mode === 'out' || (S.mode === 'err' && !S.user)) return R.auth();
+    var all = S.data.tasks.filter(function (t) { return !S.proj || t.project_id === S.proj; });
+    var waiting = all.filter(function (t) { return t.state === 'waiting'; });
+    var rest = all.filter(function (t) { return t.state !== 'waiting' && t.state !== 'canceled'; });
+    var out = head('طلباتي', 'كل اللي مستني ردك في الأول، والباقي مطوي تحت.',
+      '<span class="pill ' + (S.mode === 'live' ? 'live' : 'sample') + '"><span class="d"></span>' +
+      (S.mode === 'live' ? 'بيانات حقيقية' : 'معاينة') + '</span>' + C.pollNote());
+    out += modeBanner();
+    out += '<section class="sec"><div class="sec-head"><h2>مستني ردك</h2><span class="n">' + nf.format(waiting.length) + '</span></div>' +
+      (waiting.length
+        ? '<div class="tasks">' + waiting.map(function (t) { return taskRow(t); }).join('') + '</div>'
+        : C.empty('مفيش حاجة مستنية ردك.', 'كل اللي جالك اترد عليه.')) +
+      '</section>';
+    out += '<section class="sec"><details class="fold"><summary>الباقي — ' + nf.format(rest.length) + ' طلب (دوس تفتح)</summary>' +
+      (rest.length ? '<div class="tasks">' + rest.map(function (t) { return taskRow(t); }).join('') + '</div>' : C.empty('مفيش حاجة تانية.', '')) +
+      '</details></section>';
+    return out;
+  };
+
   /* ---------- المهام ---------- */
   R.tasks = function () {
     if (S.mode === 'out' || (S.mode === 'err' && !S.user)) return R.auth();
@@ -2094,20 +2161,35 @@ select.inp{appearance:none;background-image:linear-gradient(45deg,transparent 50
       note = '<div class="banner bad" style="margin-bottom:14px"><span class="ico">!</span><span class="grow"><b>الشاشة مش قادرة توصل.</b> ' +
         esc(S.err || 'مفيش اتصال') + ' — الشاشة محتاجة نت عشان تقرا من قاعدة البيانات.</span></div>';
     }
-    return '<div class="auth-wrap">' + note +
-      '<div class="auth">' +
-        '<h2>ادخل على غرفة التحكم</h2>' +
-        '<p>الشاشة بتقرا من قاعدة بيانات المكتب. الدخول بحسابك انت بس — مفيش حد تاني بيشوف المشاريع.</p>' +
-        '<form id="auth-form" class="fields" autocomplete="on">' +
-          '<div class="field"><label for="auth-email">الإيميل</label>' +
-            '<input class="inp" id="auth-email" type="email" dir="ltr" autocomplete="username" required></div>' +
-          '<div class="field"><label for="auth-pass">كلمة السر</label>' +
-            '<input class="inp" id="auth-pass" type="password" dir="ltr" autocomplete="current-password" required></div>' +
-          '<div class="btns"><button class="btn primary" type="submit" id="auth-in">دخول</button>' +
-          '<button class="btn" type="button" id="auth-up">حساب جديد</button></div>' +
-        '</form>' +
+    var card;
+    if (S.recovery) {
+      card = '<div class="auth">' +
+        '<h2>حدد كلمة سر جديدة</h2>' +
+        '<p>اكتب كلمة سر تحبها، وبعدها احفظها في الـ vault عشان تبقى الطريقة التانية للدخول.</p>' +
+        '<div class="field"><label for="auth-newpass">كلمة السر الجديدة</label>' +
+          '<input class="inp" id="auth-newpass" type="password" dir="ltr" autocomplete="new-password"></div>' +
+        '<div class="field" style="margin-top:10px"><label for="auth-newpass2">اكتبها تاني</label>' +
+          '<input class="inp" id="auth-newpass2" type="password" dir="ltr" autocomplete="new-password"></div>' +
+        '<div class="btns"><button class="btn primary" type="button" id="auth-setpass">احفظ كلمة السر</button></div>' +
         '<div class="auth-msg" id="auth-msg"></div>' +
-      '</div>' +
+      '</div>';
+    } else {
+      card = '<div class="auth">' +
+        '<h2>ادخل على غرفة التحكم</h2>' +
+        '<p>اكتب إيميلك وهنبعتلك لينك تدخل بيه على طول — من غير كلمة سر.</p>' +
+        '<div class="field"><label for="auth-email">الإيميل</label>' +
+          '<input class="inp" id="auth-email" type="email" dir="ltr" autocomplete="email" inputmode="email"></div>' +
+        '<div class="btns"><button class="btn primary" type="button" id="auth-magic">ابعتلي لينك دخول</button></div>' +
+        '<div class="auth-msg" id="auth-msg"></div>' +
+        '<details class="fold" style="margin-top:14px"><summary>عندك كلمة سر؟ ادخل بيها</summary>' +
+          '<div class="field" style="margin-top:10px"><label for="auth-pass">كلمة السر</label>' +
+            '<input class="inp" id="auth-pass" type="password" dir="ltr" autocomplete="current-password"></div>' +
+          '<div class="btns"><button class="btn" type="button" id="auth-in">دخول بكلمة السر</button>' +
+          '<button class="btn sm" type="button" id="auth-reset">نسيت كلمة السر</button></div>' +
+        '</details>' +
+      '</div>';
+    }
+    return '<div class="auth-wrap">' + note + card +
       '<div class="preview"><h3>اللي جواها</h3>' +
         '<div class="card flat"><div class="rows">' +
           '<div class="row"><div><div class="t">لوحة القيادة</div><div class="s">أربع أرقام حقيقية: مهام مفتوحة، واقف عليك، خلص آخر أسبوع، محتوى مستني</div></div><span class="chip ghost">١</span></div>' +
@@ -2323,30 +2405,63 @@ select.inp{appearance:none;background-image:linear-gradient(45deg,transparent 50
 
   /* ---------- الأحداث بعد الرسم ---------- */
   R.after = function () {
-    var authForm = document.getElementById('auth-form');
-    if (authForm) {
-      var msg = document.getElementById('auth-msg');
-      var setMsg = function (t, k) { if (msg) { msg.textContent = t || ''; msg.className = 'auth-msg' + (k ? ' ' + k : ''); } };
-      authForm.addEventListener('submit', function (e) {
-        e.preventDefault();
-        var email = (document.getElementById('auth-email').value || '').trim();
-        var pass = document.getElementById('auth-pass').value || '';
-        if (!email || !pass) return setMsg('اكتب الإيميل وكلمة السر.', 'bad');
+    var authMsg = document.getElementById('auth-msg');
+    if (authMsg) {
+      var setMsg = function (t, k) { authMsg.textContent = t || ''; authMsg.className = 'auth-msg' + (k ? ' ' + k : ''); };
+      var emailOf = function () { var el = document.getElementById('auth-email'); return el ? (el.value || '').trim() : ''; };
+
+      var magic = document.getElementById('auth-magic');
+      if (magic) magic.addEventListener('click', function () {
+        var em = emailOf();
+        if (!em || em.indexOf('@') < 0) return setMsg('اكتب إيميلك الأول.', 'bad');
+        magic.disabled = true;
+        setMsg('ببعت اللينك…');
+        C.sendMagicLink(em, function (err) {
+          magic.disabled = false;
+          if (err) return setMsg('اللينك ما اتبعتش: ' + (err.message || ''), 'bad');
+          setMsg('بعتنالك لينك على ' + em + '. افتح الإيميل ودوس عليه، وهتدخل على طول.', 'good');
+        });
+      });
+
+      var byPass = document.getElementById('auth-in');
+      if (byPass) byPass.addEventListener('click', function () {
+        var em = emailOf();
+        var pass = (document.getElementById('auth-pass') || {}).value || '';
+        if (!em || !pass) return setMsg('اكتب الإيميل وكلمة السر.', 'bad');
+        byPass.disabled = true;
         setMsg('بدور على الحساب…');
-        C.signIn(email, pass, function (err) {
+        C.signIn(em, pass, function (err) {
+          byPass.disabled = false;
           if (err) return setMsg('الدخول ما نجحش: ' + (err.message || ''), 'bad');
           setMsg('');
         });
       });
-      document.getElementById('auth-up').addEventListener('click', function () {
-        var email = (document.getElementById('auth-email').value || '').trim();
-        var pass = document.getElementById('auth-pass').value || '';
-        if (!email || !pass) return setMsg('اكتب الإيميل وكلمة السر الأول.', 'bad');
-        if (pass.length < 6) return setMsg('كلمة السر لازم ٦ حروف على الأقل.', 'bad');
-        setMsg('بعمل الحساب…');
-        C.signUp(email, pass, function (err, inNow) {
-          if (err) return setMsg('الحساب ما اتعملش: ' + (err.message || ''), 'bad');
-          setMsg(inNow ? 'الحساب اتعمل ودخلت.' : 'الحساب اتعمل. لو سوبابيز بعتت إيميل تأكيد، افتحه وبعدها ادخل.', 'good');
+
+      var reset = document.getElementById('auth-reset');
+      if (reset) reset.addEventListener('click', function () {
+        var em = emailOf();
+        if (!em || em.indexOf('@') < 0) return setMsg('اكتب إيميلك الأول فوق، وبعدها دوس «نسيت كلمة السر».', 'bad');
+        reset.disabled = true;
+        setMsg('ببعت لينك تغيير كلمة السر…');
+        C.sendReset(em, function (err) {
+          reset.disabled = false;
+          if (err) return setMsg('اللينك ما اتبعتش: ' + (err.message || ''), 'bad');
+          setMsg('بعتنالك لينك على ' + em + '. افتحه وحدد كلمة سر جديدة.', 'good');
+        });
+      });
+
+      var savePass = document.getElementById('auth-setpass');
+      if (savePass) savePass.addEventListener('click', function () {
+        var p1 = (document.getElementById('auth-newpass') || {}).value || '';
+        var p2 = (document.getElementById('auth-newpass2') || {}).value || '';
+        if (p1.length < 6) return setMsg('كلمة السر لازم ٦ حروف على الأقل.', 'bad');
+        if (p1 !== p2) return setMsg('الكلمتين مش زي بعض.', 'bad');
+        savePass.disabled = true;
+        setMsg('بحفظ…');
+        C.setPassword(p1, function (err) {
+          savePass.disabled = false;
+          if (err) return setMsg('ما اتحفظتش: ' + (err.message || ''), 'bad');
+          setMsg('اتحفظت. احفظها في الـ vault عشان تبقى الطريقة التانية.', 'good');
         });
       });
     }
@@ -2637,6 +2752,41 @@ select.inp{appearance:none;background-image:linear-gradient(45deg,transparent 50
     if (st === 'canceled') return 'ملغي، مفيش حاجة هتتعمل.';
     return '';
   }
+
+  /* ---------- رد سريع: بزرار واحد ---------- */
+  function quickReply(taskId, kind) {
+    var t = findTask(taskId);
+    if (!t) return;
+    if (kind === 'pick') { chooseOption(t.id, 0); return; }
+    var c = sb();
+    if (!c || !S.user) { C.toast('محتاج تكون داخل الأول.', 'bad'); return; }
+    var txt = kind === 'yes' ? 'تم' : 'لأ';
+    var role = C.taskRole(t) || 'manager';
+    var row = {
+      project_id: t.project_id,
+      title: C.firstLine('رد على: ' + t.title),
+      body: txt,
+      state: 'open',
+      source: 'screen'
+    };
+    if (S.cap.queue) { row.assignee_role = role; row.source_ref = 'reply:' + t.id; }
+    else row.source_ref = 'emp:' + role + '|reply:' + t.id;
+    c.from('tasks').insert(row).select('id').single().then(function (r) {
+      if (r.error) { C.toast('الرد ما اتسجلش: ' + esc(r.error.message || ''), 'bad'); return; }
+      var newId = r.data && r.data.id;
+      var acts = [
+        { project_id: t.project_id, task_id: t.id, actor_kind: 'user', actor_label: 'أنت', action: 'رد سريع: ' + txt, detail: '' },
+        { project_id: t.project_id, task_id: newId, actor_kind: 'user', actor_label: 'أنت', action: 'رد على: ' + C.firstLine(t.title), detail: 'رد سريع' }
+      ];
+      c.from('activity').insert(acts).then(function () {
+        c.from('tasks').update({ state: 'done', completed_at: new Date().toISOString() }).eq('id', t.id).then(function () {
+          C.toast('اتسجل: ' + txt);
+          C.loadAll();
+        });
+      });
+    }).catch(function (e) { C.toast('الرد ما اتسجلش: ' + ((e && e.message) || ''), 'bad'); });
+  }
+  C.quickReply = quickReply;
 
   C.nextStep = nextStep;
 
@@ -2972,6 +3122,13 @@ select.inp{appearance:none;background-image:linear-gradient(45deg,transparent 50
       var idx = parseInt(q[1], 10);
       var txt = idx >= 0 && parsed.opts[idx] ? (parsed.opts[idx].head ? parsed.opts[idx].head + '\n' : '') + parsed.opts[idx].body : taskResult(tt);
       copyText(txt);
+      return;
+    }
+    var qr = e.target.closest && e.target.closest('[data-qreply]');
+    if (qr) {
+      var qp = qr.getAttribute('data-qreply').split('|');
+      qr.disabled = true;
+      quickReply(qp[0], qp[1]);
       return;
     }
     var rp = e.target.closest && e.target.closest('[data-reply]');
