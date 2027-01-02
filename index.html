@@ -2272,6 +2272,9 @@ select.inp{appearance:none;background-image:linear-gradient(45deg,transparent 50
     out += '<section class="sec">' + (S.data.projects.length ? '<div class="projects">' + S.data.projects.map(function (p) {
       var open = C.openTasks().filter(function (t) { return t.project_id === p.id; });
       var pend = C.pendingAppr().filter(function (a) { return a.project_id === p.id; });
+      /* اللي واقف عليك = طلبات مستنية ردك + موافقات مستنية قرارك، مش الموافقات لوحدها */
+      var waitMine = open.filter(function (t) { return t.state === 'waiting'; }).length;
+      var onHim = waitMine + pend.length;
       var cont = S.data.content.filter(function (c) { return c.project_id === p.id; });
       var last = S.data.activity.filter(function (a) { return a.project_id === p.id; })[0];
       return '<article class="proj" style="--c:' + esc(p.color || '#6a7686') + '">' +
@@ -2280,7 +2283,7 @@ select.inp{appearance:none;background-image:linear-gradient(45deg,transparent 50
         C.chip(C.PROJ_ST, p.status) + '</div>' +
         '<div class="proj-stats">' +
           '<div><b>' + nf.format(open.length) + '</b>مهام مفتوحة</div>' +
-          '<div><b>' + nf.format(pend.length) + '</b>واقف عليك</div>' +
+          '<div><b>' + nf.format(onHim) + '</b>واقف عليك</div>' +
           '<div><b>' + nf.format(cont.length) + '</b>محتوى</div>' +
         '</div>' +
         '<div class="proj-foot"><span>' + (last ? 'آخر حركة ' + esc(C.ago(last.happened_at)) : 'مفيش حركة لسه') + '</span>' +
